@@ -11,10 +11,12 @@ commands:
     description: Toggle your PvP status
     usage: /pvp <on|off|toggle|status>
     permission: pvptoggle.use
+    permission-message: "&4&l✘ &cYou don't have permission to do that!"
   pvpadmin:
     description: PvP admin commands
     usage: /pvpadmin <wand|zone|player|reload>
     permission: pvptoggle.admin
+    permission-message: "&4&l✘ &cYou don't have permission to do that!"
 
 permissions:
   pvptoggle.use:
