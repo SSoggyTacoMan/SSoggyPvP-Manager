@@ -3,14 +3,21 @@ package org.SSoggy.SSoggyPvP.listener;
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.manager.ZoneManager;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -69,6 +76,7 @@ class ZoneListenerTest {
         when(player.getUniqueId()).thenReturn(playerId);
         when(player.hasPermission("pvptoggle.admin")).thenReturn(true);
         when(player.getInventory()).thenReturn(inventory);
+        when(player.spigot()).thenReturn(mock(Player.Spigot.class));
 
         when(event.getPlayer()).thenReturn(player);
         when(event.getHand()).thenReturn(EquipmentSlot.HAND);
@@ -214,5 +222,125 @@ class ZoneListenerTest {
 
         verify(event, never()).setCancelled(true);
         verify(zoneManager, never()).setPosition(any(), anyInt(), any());
+    }
+
+    private PlayerMoveEvent mockMove(Location from, Location to) {
+        PlayerMoveEvent moveEvent = mock(PlayerMoveEvent.class);
+        when(moveEvent.getPlayer()).thenReturn(player);
+        when(moveEvent.getFrom()).thenReturn(from);
+        when(moveEvent.getTo()).thenReturn(to);
+        return moveEvent;
+    }
+
+    @Test
+    void testMoveSameBlock_NoZoneCheck() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        Location loc = new Location(world, 10, 64, 10);
+
+        listener.onPlayerMove(mockMove(loc, loc));
+
+        verify(zoneManager, never()).isInForcedPvPZone(any());
+    }
+
+    @Test
+    void testMoveEnterZone_SendsMessageAndShowsBossBar() {
+        when(config.getBoolean("zone-bossbar.enabled", true)).thenReturn(true);
+        listener.loadConfig();
+
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        Location from = new Location(world, 0, 64, 0);
+        Location to = new Location(world, 10, 64, 10);
+        when(zoneManager.isInForcedPvPZone(from)).thenReturn(false);
+        when(zoneManager.isInForcedPvPZone(to)).thenReturn(true);
+
+        BossBar bar = mock(BossBar.class);
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
+            mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
+                    .thenReturn(bar);
+            try (MockedStatic<MessageUtil> mockedMsg = mockStatic(MessageUtil.class)) {
+                listener.onPlayerMove(mockMove(from, to));
+
+                mockedMsg.verify(() -> MessageUtil.send(eq(player), contains("entered a forced PvP zone")));
+            }
+            verify(bar).addPlayer(player);
+            verify(bar).setProgress(1.0);
+            verify(bar, never()).removeAll();
+        }
+    }
+
+    @Test
+    void testMoveExitZone_SendsMessageAndHidesBossBar() {
+        when(config.getBoolean("zone-bossbar.enabled", true)).thenReturn(true);
+        listener.loadConfig();
+
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        Location from = new Location(world, 10, 64, 10);
+        Location to = new Location(world, 30, 64, 30);
+        when(zoneManager.isInForcedPvPZone(from)).thenReturn(true);
+        when(zoneManager.isInForcedPvPZone(to)).thenReturn(false);
+
+        BossBar bar = mock(BossBar.class);
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
+            mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
+                    .thenReturn(bar);
+            // enter first so a bar exists, then leave
+            when(zoneManager.isInForcedPvPZone(new Location(world, 0, 64, 0))).thenReturn(false);
+            when(zoneManager.isInForcedPvPZone(from)).thenReturn(true);
+            listener.onPlayerMove(mockMove(new Location(world, 0, 64, 0), from));
+            verify(bar).addPlayer(player);
+
+            try (MockedStatic<MessageUtil> mockedMsg = mockStatic(MessageUtil.class)) {
+                listener.onPlayerMove(mockMove(from, to));
+                mockedMsg.verify(() -> MessageUtil.send(eq(player), contains("left the forced PvP zone")));
+            }
+            verify(bar).removeAll();
+        }
+    }
+
+    @Test
+    void testMoveWorldChangeSameCoords_StillDetected() {
+        // regression: teleporting to identical block coords in another world
+        // must still trigger the zone enter check
+        World w1 = mock(World.class);
+        when(w1.getName()).thenReturn("world");
+        World w2 = mock(World.class);
+        when(w2.getName()).thenReturn("world_nether");
+        Location from = new Location(w1, 10, 64, 10);
+        Location to = new Location(w2, 10, 64, 10);
+        when(zoneManager.isInForcedPvPZone(from)).thenReturn(false);
+        when(zoneManager.isInForcedPvPZone(to)).thenReturn(true);
+
+        try (MockedStatic<MessageUtil> mockedMsg = mockStatic(MessageUtil.class)) {
+            listener.onPlayerMove(mockMove(from, to));
+            mockedMsg.verify(() -> MessageUtil.send(eq(player), contains("entered a forced PvP zone")));
+        }
+    }
+
+    @Test
+    void testQuit_CleansUpBossBar() {
+        when(config.getBoolean("zone-bossbar.enabled", true)).thenReturn(true);
+        listener.loadConfig();
+
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        Location from = new Location(world, 0, 64, 0);
+        Location to = new Location(world, 10, 64, 10);
+        when(zoneManager.isInForcedPvPZone(from)).thenReturn(false);
+        when(zoneManager.isInForcedPvPZone(to)).thenReturn(true);
+
+        BossBar bar = mock(BossBar.class);
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
+            mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
+                    .thenReturn(bar);
+            listener.onPlayerMove(mockMove(from, to));
+            verify(bar).addPlayer(player);
+
+            PlayerQuitEvent quitEvent = new PlayerQuitEvent(player, "Quit");
+            listener.onPlayerQuit(quitEvent);
+            verify(bar).removeAll();
+        }
     }
 }

@@ -79,6 +79,13 @@ zone-wand-material: BLAZE_ROD
 # Display name of the zone wand (& color codes work)
 zone-wand-name: "&ePvP Zone Selector"
 
+# Boss bar shown at the top of the screen while inside a forced PvP zone
+zone-bossbar:
+  enabled: true
+  color: RED        # PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+  style: SOLID      # SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
+  title: "&c&l⚔ FORCED PvP ZONE"
+
 # Zone exit message cooldowns (per player, in seconds)
 # Controls how often players can receive "you left a forced PvP zone" messages.
 # Set to 0 to send message every time (no cooldown).

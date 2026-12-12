@@ -35,6 +35,12 @@ public class ZoneListener implements Listener {
     private String wandDisplayName; // cached wand display name (color-translated)
     private long chatCooldownMillis;
     private long actionbarCooldownMillis;
+    private boolean zoneBossbarEnabled;
+    private org.bukkit.boss.BarColor zoneBossbarColor;
+    private org.bukkit.boss.BarStyle zoneBossbarStyle;
+    private String zoneBossbarTitle;
+    // active zone boss bars, one per player inside a zone
+    private final Map<UUID, org.bukkit.boss.BossBar> zoneBars = new ConcurrentHashMap<>();
 
     public ZoneListener(PvPTogglePlugin plugin) {
         this.plugin = plugin;
@@ -60,6 +66,23 @@ public class ZoneListener implements Listener {
 
         this.chatCooldownMillis = chatCooldownSeconds * 1000L;
         this.actionbarCooldownMillis = actionbarCooldownSeconds * 1000L;
+
+        this.zoneBossbarEnabled = plugin.getConfig().getBoolean("zone-bossbar.enabled", true);
+        this.zoneBossbarColor = parseEnum(org.bukkit.boss.BarColor.class,
+                plugin.getConfig().getString("zone-bossbar.color"), org.bukkit.boss.BarColor.RED);
+        this.zoneBossbarStyle = parseEnum(org.bukkit.boss.BarStyle.class,
+                plugin.getConfig().getString("zone-bossbar.style"), org.bukkit.boss.BarStyle.SOLID);
+        this.zoneBossbarTitle = ConfigUtil.getMessage(plugin.getConfig(), "zone-bossbar.title",
+                "&c&l⚔ FORCED PvP ZONE");
+    }
+
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
+        if (value == null || value.isBlank()) return fallback;
+        try {
+            return Enum.valueOf(type, value.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
     }
 
     @EventHandler
@@ -102,8 +125,11 @@ public class ZoneListener implements Listener {
 
         Location from = event.getFrom();
 
-        // only check when the player crosses a block boundary
-        if (from.getBlockX() == to.getBlockX()
+        // only check when the player crosses a block boundary or changes world
+        // (a teleport can keep identical block coords in another world)
+        boolean changedWorld = from.getWorld() != to.getWorld();
+        if (!changedWorld
+                && from.getBlockX() == to.getBlockX()
                 && from.getBlockY() == to.getBlockY()
                 && from.getBlockZ() == to.getBlockZ()) {
             return;
@@ -119,6 +145,7 @@ public class ZoneListener implements Listener {
             MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-enter-actionbar",
                     "&c&l⚔ FORCED PVP ZONE ⚔"));
             SoundUtil.playConfigured(player, plugin.getConfig(), "zone-enter");
+            showZoneBar(player);
         } else if (wasInZone && !isInZone) {
             Player player = event.getPlayer();
             UUID playerId = player.getUniqueId();
@@ -135,15 +162,33 @@ public class ZoneListener implements Listener {
             }
 
             SoundUtil.playConfigured(player, plugin.getConfig(), "zone-exit");
+            hideZoneBar(playerId);
         }
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        // clean up cooldown data when player leaves to prevent memory leak
+        // clean up per-player state when they leave to prevent memory leaks
         UUID playerId = event.getPlayer().getUniqueId();
         chatExitCooldowns.remove(playerId);
         actionbarExitCooldowns.remove(playerId);
+        hideZoneBar(playerId);
+    }
+
+    private void showZoneBar(Player player) {
+        if (!zoneBossbarEnabled) return;
+        org.bukkit.boss.BossBar bar = zoneBars.computeIfAbsent(player.getUniqueId(), k -> {
+            org.bukkit.boss.BossBar created = org.bukkit.Bukkit.createBossBar("", zoneBossbarColor, zoneBossbarStyle);
+            created.addPlayer(player);
+            return created;
+        });
+        bar.setTitle(ChatColor.translateAlternateColorCodes('&', zoneBossbarTitle));
+        bar.setProgress(1.0);
+    }
+
+    private void hideZoneBar(UUID playerId) {
+        org.bukkit.boss.BossBar bar = zoneBars.remove(playerId);
+        if (bar != null) bar.removeAll();
     }
 
     private boolean isCooldownReady(Map<UUID, Long> cooldownMap, UUID playerId, long cooldownMillis, long currentTime) {

@@ -43,6 +43,12 @@ playtime:
 zone-wand-material: BLAZE_ROD
 zone-wand-name: "&ePvP Zone Selector"
 
+zone-bossbar:
+  enabled: true
+  color: RED
+  style: SOLID
+  title: "&c&l⚔ FORCED PvP ZONE"
+
 zone-exit-cooldowns:
   chat: 3
   actionbar: 0
@@ -149,6 +155,18 @@ zone-wand-name: "&ePvP Zone Selector"
 ```
 
 Any valid Bukkit material can be used as the zone selector wand, and its display name is configurable. Zone names may contain 1-32 letters, digits, `-` and `_`.
+
+## Zone Boss Bar
+
+```yaml
+zone-bossbar:
+  enabled: true
+  color: RED
+  style: SOLID
+  title: "&c&l⚔ FORCED PvP ZONE"
+```
+
+While a player is inside a forced PvP zone, a boss bar is shown at the top of their screen. Set `enabled: false` to disable it.
 
 ## Sounds
 

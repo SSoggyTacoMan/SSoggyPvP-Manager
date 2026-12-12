@@ -117,7 +117,11 @@ public class PvPAdminCommand implements TabExecutor {
             return;
         }
         if (plugin.getZoneManager().createZone(name, player.getUniqueId())) {
-            MessageUtil.send(player, "&aZone '&f" + name + "&a' created successfully!");
+            PvPZone zone = plugin.getZoneManager().getZone(name);
+            int sizeX = zone.getX2() - zone.getX1() + 1;
+            int sizeY = zone.getY2() - zone.getY1() + 1;
+            int sizeZ = zone.getZ2() - zone.getZ1() + 1;
+            MessageUtil.send(player, "&aZone '&f" + name + "&a' created successfully! &7(" + sizeX + " × " + sizeY + " × " + sizeZ + " blocks)");
         } else {
             MessageUtil.send(player,
                     "&cFailed to create zone. Make sure you selected both positions in the same world.");

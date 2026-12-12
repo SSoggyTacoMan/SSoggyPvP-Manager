@@ -83,6 +83,16 @@ zone-exit-cooldowns:
   actionbar: 0
 ```
 
+While inside a zone, players also see a boss bar:
+
+```yaml
+zone-bossbar:
+  enabled: true
+  color: RED
+  style: SOLID
+  title: "&c&l⚔ FORCED PvP ZONE"
+```
+
 ## Operational Notes
 
 - Zone enforcement overrides player preference.

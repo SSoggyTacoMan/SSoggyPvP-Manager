@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Test suite no longer fails to compile (`MessageUtilTest` ambiguous overload), CI builds are green again
 - TNT and lingering potions now respect the PvP toggle (previously bypassed it)
+- Zone enter/exit detection now also triggers on world changes (teleports to identical block coordinates were missed)
 - Zone names are validated (1-32 chars of letters/digits/`-`/`_`), preventing YAML path corruption in `zones.yml`
 - Console no longer gets a double message when running `/pvp` from console
 - Removed the invalid `api:` key from `plugin.yml`
@@ -18,6 +19,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 ### Added
 - `/pvp toggle` subcommand
 - Boss bar countdown while forced PvP debt is active (`playtime.bossbar.*`)
+- Boss bar shown while inside a forced PvP zone (`zone-bossbar.*`)
+- Zone creation reports the zone size; zone list shows the zone count
 - Configurable sounds for toggles, zone enter/exit, and debt start/end (`sounds.*`)
 - Playtime debt customization: `debt-ratio-seconds-per-minute`, `max-debt-seconds`, `announce-debt`, `actionbar-countdown`, `chat-reminder-interval`
 - All player-facing messages are now config-driven with `%time%` / `%x%` / `%y%` / `%z%` placeholders
