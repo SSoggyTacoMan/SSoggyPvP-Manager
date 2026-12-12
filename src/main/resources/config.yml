@@ -67,6 +67,40 @@ kill-feed:
 combat-tag:
   seconds: 10
 
+# In-game GUI menu (/pvp menu) with a live PvP toggle button and status
+gui:
+  enabled: true
+  title: "&6&l⚔ SSoggyPvP"
+  toggle-on: "&a&lPvP: ON"
+  toggle-off: "&c&lPvP: OFF"
+  forced-lore: "&c&lFORCED: %reason%"
+  click-to-toggle: "&7Click to toggle PvP"
+  info-name: "&e&lYour Status"
+  close-name: "&c&lClose"
+  in-zone-name: "&e&lForced PvP Zone"
+  not-in-zone-name: "&7Not in a forced zone"
+
+# Big center-screen titles on forced-PvP events
+titles:
+  enabled: true
+  fade-in: 10    # ticks
+  stay: 40
+  fade-out: 10
+  zone-enter:
+    title: "&c&l⚔ FORCED PvP ZONE"
+    subtitle: "&7You can't disable PvP here"
+  debt-start:
+    title: "&c&l⚔ FORCED PvP ACTIVATED"
+    subtitle: "&f%time% &7of forced PvP"
+  debt-end:
+    title: "&a&l✓ FORCED PvP ENDED"
+    subtitle: "&7You can toggle PvP freely again"
+
+# Scoreboard sidebar showing live PvP status (/pvp board to toggle per player)
+scoreboard:
+  enabled: true
+  title: "&6&l⚔ SSoggyPvP"
+
 # Playtime settings
 playtime:
   # Minutes of playtime to trigger forced PvP (overrides hours-per-cycle)
@@ -144,6 +178,7 @@ sounds:
   zone-exit: ENTITY_PLAYER_LEVELUP
   debt-start: BLOCK_ANVIL_LAND
   debt-end: ENTITY_PLAYER_LEVELUP
+  gui-click: UI_BUTTON_CLICK
 
 # Auto-save interval (minutes)
 save-interval: 5

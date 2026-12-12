@@ -29,6 +29,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
   distinct `messages.forced-death` announcement when a forced-PvP player dies
 - Combat tag (`combat-tag.seconds`): any player-vs-player attack tags both players and blocks
   `/pvp off` for the configured time (`messages.in-combat` with %time%); shown in `/pvp status`
+- New in-game UI: `/pvp menu` clickable GUI (live toggle button, status, zone indicator, refreshes
+  while open), `/pvp board` persistent scoreboard sidebar, and screen titles on zone-enter and
+  debt start/end (`gui.*`, `scoreboard.*`, `titles.*`)
 - Zone creation reports the zone size; zone list shows the zone count
 - Configurable sounds for toggles, zone enter/exit, and debt start/end (`sounds.*`)
 - Playtime debt customization: `debt-ratio-seconds-per-minute`, `max-debt-seconds`, `announce-debt`, `actionbar-countdown`, `chat-reminder-interval`

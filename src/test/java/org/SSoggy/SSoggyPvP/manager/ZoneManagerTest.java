@@ -123,6 +123,23 @@ class ZoneManagerTest {
     }
 
     @Test
+    void testGetZoneAt() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+
+        UUID playerId = UUID.randomUUID();
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 20, 20, 20));
+        assertTrue(zoneManager.createZone("arena", playerId));
+
+        PvPZone at = zoneManager.getZoneAt(new Location(world, 10, 10, 10));
+        assertNotNull(at);
+        assertEquals("arena", at.getName());
+        assertNull(zoneManager.getZoneAt(new Location(world, 50, 50, 50)));
+        assertNull(zoneManager.getZoneAt(null));
+    }
+
+    @Test
     void testCreateZone_ClearsSelection() {
         World world = mock(World.class);
         when(world.getName()).thenReturn("world");

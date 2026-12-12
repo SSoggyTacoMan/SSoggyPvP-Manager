@@ -215,6 +215,9 @@ public class PlaytimeManager {
             MessageUtil.send(player, withTime(key, def, data.getPvpDebtSeconds()));
         }
         SoundUtil.playConfigured(player, plugin.getConfig(), "debt-start");
+        org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "debt-start",
+                "&c&l⚔ FORCED PvP ACTIVATED", "&f%time% &7of forced PvP",
+                "%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
     }
 
     private void decrementPlayerDebt(Player player, PlayerData data, int onlinePlayerCount) {
@@ -236,6 +239,8 @@ public class PlaytimeManager {
             MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-ended-actionbar",
                     "&a✓ Forced PvP ended"));
             SoundUtil.playConfigured(player, plugin.getConfig(), "debt-end");
+            org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "debt-end",
+                    "&a&l✓ FORCED PvP ENDED", "&7You can toggle PvP freely again");
             lastChatReminder.remove(player.getUniqueId());
         } else {
             if (actionbarCountdown) {

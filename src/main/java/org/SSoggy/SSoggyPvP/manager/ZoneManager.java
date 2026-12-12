@@ -131,6 +131,15 @@ public class ZoneManager {
         return zones.get(name.toLowerCase());
     }
 
+    /** Returns the first forced zone containing the location, or null. */
+    public PvPZone getZoneAt(Location location) {
+        if (location == null) return null;
+        for (PvPZone zone : zoneList) {
+            if (zone.contains(location)) return zone;
+        }
+        return null;
+    }
+
     public Collection<PvPZone> getZones() {
         return zoneList;
     }

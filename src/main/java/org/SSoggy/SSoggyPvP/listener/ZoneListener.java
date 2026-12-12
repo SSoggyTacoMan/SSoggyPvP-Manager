@@ -219,6 +219,8 @@ public class ZoneListener implements Listener {
             MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-enter-actionbar",
                     "&c&l⚔ FORCED PVP ZONE ⚔"));
             SoundUtil.playConfigured(player, plugin.getConfig(), "zone-enter");
+            org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "zone-enter",
+                    "&c&l⚔ FORCED PvP ZONE", "&7You can't disable PvP here");
             showZoneBar(player);
         } else if (wasInZone && !isInZone) {
             Player player = event.getPlayer();
