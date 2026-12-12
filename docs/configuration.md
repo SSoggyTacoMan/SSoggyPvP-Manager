@@ -188,6 +188,19 @@ zone-preview:
 
 Admins holding the wand see a live particle outline of their current two-corner selection. `particle` accepts any Bukkit particle name; `max-points-per-edge` (1-50) caps the particle count per cuboid edge.
 
+## Kill Feed
+
+```yaml
+kill-feed:
+  enabled: true
+
+messages:
+  kill-feed: "&c⚔ &f%killer% &7slain &f%victim% &7at &f%world% %x%, %y%, %z%"
+  forced-death: "&4☠ &f%victim% &cdied in forced PvP &7(%reason%&7)"
+```
+
+Real PvP kills (both players PvP-enabled, killer present) are broadcast with coordinates. Deaths during forced PvP (zone or playtime debt) get a second, distinct announcement. Placeholders: `%killer%`, `%victim%`, `%world%`, `%x%`, `%y%`, `%z%`, `%reason%`.
+
 ## Sounds
 
 ```yaml
