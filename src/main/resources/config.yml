@@ -34,6 +34,7 @@ messages:
   pvp-already-on: "&7Your PvP is already &aenabled&7."
   pvp-already-off: "&7Your PvP is already &cdisabled&7."
   pvp-already-forced: "&7PvP is already &cforced on &7for you right now."
+  in-combat: "&c&l⚔ &cYou are in combat! You can't disable PvP for &f%time%&c."
   no-permission: "&4&l✘ &cYou don't have permission to do that!"
   update-available: "&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)"
   # Zone wand + zone enter/leave
@@ -61,6 +62,10 @@ messages:
 # Broadcast a kill feed for real PvP kills (both players PvP-enabled)
 kill-feed:
   enabled: true
+
+# Combat tag: players hit by another player can't disable PvP for this long (0 = off)
+combat-tag:
+  seconds: 10
 
 # Playtime settings
 playtime:

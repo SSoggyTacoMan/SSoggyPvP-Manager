@@ -64,4 +64,40 @@ class PvPManagerTest {
                 eq("Skipping invalid UUID in playerdata.yml: {0}"),
                 eq("invalid-uuid-format"));
     }
+
+    @Test
+    void testCombatTagDisabledByDefault() {
+        org.bukkit.entity.Player player = mock(org.bukkit.entity.Player.class);
+        UUID id = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(id);
+
+        pvpManager.tagCombat(player);
+
+        assertFalse(pvpManager.isInCombat(player));
+        assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
+    }
+
+    @Test
+    void testCombatTagActiveAndExpiry() {
+        FileConfiguration config = plugin.getConfig();
+        when(config.getLong("combat-tag.seconds", 10)).thenReturn(10L);
+        pvpManager.loadConfigValues();
+
+        org.bukkit.entity.Player player = mock(org.bukkit.entity.Player.class);
+        UUID id = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(id);
+
+        pvpManager.tagCombat(player);
+        assertTrue(pvpManager.isInCombat(player));
+        assertTrue(pvpManager.getCombatRemainingSeconds(player) > 0);
+
+        // expired tag reads as not in combat
+        pvpManager.tagCombatUntil(id, System.currentTimeMillis() - 1000);
+        assertFalse(pvpManager.isInCombat(player));
+
+        // quit clears the tag
+        pvpManager.tagCombatUntil(id, System.currentTimeMillis() + 60_000);
+        pvpManager.clearCombatTag(id);
+        assertFalse(pvpManager.isInCombat(player));
+    }
 }

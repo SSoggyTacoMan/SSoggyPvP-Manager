@@ -15,6 +15,7 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 - Clear status output, including a countdown to your next forced PvP cycle
 - Protection from unwanted combat when PvP is off
 - Kill feed with coordinates for real PvP kills, plus a distinct announcement when someone dies during forced PvP
+- Combat tag: getting hit blocks `/pvp off` briefly, so you can't toggle off mid-fight
 
 **Forced PvP Zones**
 - Create rectangular forced PvP zones with an easy-to-use wand tool

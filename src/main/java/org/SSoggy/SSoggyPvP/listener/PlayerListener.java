@@ -43,7 +43,8 @@ public class PlayerListener implements Listener {
         // note: if the server shuts down right after quit, this deferred save may not complete.
         // onDisable() still performs an immediate sync save for shutdown cases.
         plugin.getPvPManager().requestSave();
-        // drop runtime per-player state (boss bar, reminder timers)
+        // drop runtime per-player state (boss bar, reminder timers, combat tag)
         plugin.getPlaytimeManager().handleQuit(event.getPlayer().getUniqueId());
+        plugin.getPvPManager().clearCombatTag(event.getPlayer().getUniqueId());
     }
 }

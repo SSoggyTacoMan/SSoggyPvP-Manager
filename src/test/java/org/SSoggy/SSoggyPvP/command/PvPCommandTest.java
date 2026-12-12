@@ -118,6 +118,20 @@ class PvPCommandTest {
     }
 
     @Test
+    void testToggleOffBlockedByCombatTag() {
+        data.setPvpEnabled(true);
+        when(pvpManager.isForcedPvP(player)).thenReturn(false);
+        when(pvpManager.isInCombat(player)).thenReturn(true);
+        when(pvpManager.getCombatRemainingSeconds(player)).thenReturn(7L);
+
+        command.onCommand(player, null, "pvp", new String[]{"off"});
+
+        assertTrue(data.isPvpEnabled()); // unchanged
+        verify(player).sendMessage(contains("in combat"));
+        verify(player).sendMessage(contains("7s"));
+    }
+
+    @Test
     void testStatusShowsNextCycleCountdown() {
         when(pvpManager.isEffectivePvPEnabled(player)).thenReturn(false);
         when(pvpManager.isForcedPvP(player)).thenReturn(false);
