@@ -53,6 +53,14 @@ messages:
   debt-actionbar: "&c⚔ Forced PvP &7| &f%time% &7remaining"
   debt-actionbar-paused: "&e⚔ Forced PvP &7(paused — solo) | &f%time% &7remaining"
   debt-reminder: "&c⚔ Forced PvP remaining: &f%time%"
+  # Kill feed (placeholders: %killer% %victim% %world% %x% %y% %z%)
+  kill-feed: "&c⚔ &f%killer% &7slain &f%victim% &7at &f%world% %x%, %y%, %z%"
+  # Announced when a forced-PvP player dies (placeholder: %victim% %reason%)
+  forced-death: "&4☠ &f%victim% &cdied in forced PvP &7(%reason%&7)"
+
+# Broadcast a kill feed for real PvP kills (both players PvP-enabled)
+kill-feed:
+  enabled: true
 
 # Playtime settings
 playtime:

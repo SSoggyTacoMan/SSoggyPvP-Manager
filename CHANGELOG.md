@@ -25,6 +25,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - New-player grace period (`playtime.new-player-grace-minutes`) — cycles during grace add no debt
 - `check-for-updates` toggle for the GitHub update checker
 - CI workflow (build + tests on every push/PR) with README badges; config.yml got a quick-setup header
+- Kill feed (`kill-feed.enabled`, `messages.kill-feed`) broadcasting PvP kills with coordinates, and a
+  distinct `messages.forced-death` announcement when a forced-PvP player dies
 - Zone creation reports the zone size; zone list shows the zone count
 - Configurable sounds for toggles, zone enter/exit, and debt start/end (`sounds.*`)
 - Playtime debt customization: `debt-ratio-seconds-per-minute`, `max-debt-seconds`, `announce-debt`, `actionbar-countdown`, `chat-reminder-interval`

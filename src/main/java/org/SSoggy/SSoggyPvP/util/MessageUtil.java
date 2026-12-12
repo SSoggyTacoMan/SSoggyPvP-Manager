@@ -13,7 +13,11 @@ public final class MessageUtil {
 
     public static void send(CommandSender sender, String message) {
         if (message == null || message.isEmpty()) return;
-        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', message));
+        sender.sendMessage(colorize(message));
+    }
+
+    public static String colorize(String message) {
+        return ChatColor.translateAlternateColorCodes('&', message);
     }
 
     public static void sendActionBar(Player player, String message) {

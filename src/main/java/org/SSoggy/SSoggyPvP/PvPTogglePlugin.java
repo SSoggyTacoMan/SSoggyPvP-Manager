@@ -8,6 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.SSoggy.SSoggyPvP.command.PvPAdminCommand;
 import org.SSoggy.SSoggyPvP.command.PvPCommand;
 import org.SSoggy.SSoggyPvP.listener.CombatListener;
+import org.SSoggy.SSoggyPvP.listener.DeathListener;
 import org.SSoggy.SSoggyPvP.listener.PlayerListener;
 import org.SSoggy.SSoggyPvP.listener.ZoneListener;
 import org.SSoggy.SSoggyPvP.manager.PlaytimeManager;
@@ -24,6 +25,7 @@ public class PvPTogglePlugin extends JavaPlugin {
     // store listener refs for config reloads
     private CombatListener combatListener;
     private ZoneListener zoneListener;
+    private DeathListener deathListener;
 
     @Override
     public void onEnable() {
@@ -48,9 +50,11 @@ public class PvPTogglePlugin extends JavaPlugin {
         // listeners
         combatListener = new CombatListener(this);
         zoneListener = new ZoneListener(this);
+        deathListener = new DeathListener(this);
         getServer().getPluginManager().registerEvents(combatListener, this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(zoneListener, this);
+        getServer().getPluginManager().registerEvents(deathListener, this);
         zoneListener.startPreviewTask();
 
         // commands
@@ -98,6 +102,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         if (zoneManager != null)     zoneManager.loadZones();
         if (combatListener != null)  combatListener.loadConfig();
         if (zoneListener != null)    zoneListener.loadConfig();
+        if (deathListener != null)   deathListener.loadConfig();
     }
 
     public PvPManager      getPvPManager()      { return pvpManager; }

@@ -13,6 +13,7 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 - Administrator-defined forced PvP zones with a selection wand
 - Playtime-based forced PvP system with configurable cycles, debt ratio, and caps
 - Boss bar while inside a forced zone, plus boss bar, action bar, chat reminders, and sounds while forced PvP debt is active
+- Kill feed: real PvP kills are broadcast with coordinates, and deaths during forced PvP get a distinct announcement
 - `/pvp status` shows your next forced PvP cycle countdown
 - Compatible with Bukkit, Spigot, Paper, and Purpur
 - Fully customizable messages, sounds, and wand with color code support
@@ -140,6 +141,7 @@ The plugin configuration is located at `plugins/SSoggyPvP-Manager/config.yml`.
 | `playtime.max-debt-seconds` | Cap on accumulated debt (0 = unlimited) | `0` |
 | `playtime.new-player-grace-minutes` | Grace period before debt can start | `0` |
 | `check-for-updates` | Check GitHub releases for updates on startup | `true` |
+| `kill-feed.enabled` | Broadcast PvP kill feed with coordinates | `true` |
 | `playtime.solo-accumulate` | Accumulate playtime when player is online alone | `true` |
 | `playtime.solo-forced` | Decrease debt when player is online alone | `false` |
 | `playtime.announce-debt` | Chat message when debt starts/extends | `true` |
