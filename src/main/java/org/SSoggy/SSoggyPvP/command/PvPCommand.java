@@ -95,8 +95,10 @@ public class PvPCommand implements TabExecutor {
             return;
         }
         data.setPvpEnabled(true);
-        MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-enabled",
-                "&a&l⚔ PvP has been enabled!"));
+        String msg = ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-enabled",
+                "&a&l⚔ PvP has been enabled!");
+        MessageUtil.send(player, msg);
+        MessageUtil.sendActionBar(player, msg);
         SoundUtil.playConfigured(player, plugin.getConfig(), "toggle-on");
     }
 
@@ -129,8 +131,10 @@ public class PvPCommand implements TabExecutor {
             return;
         }
         data.setPvpEnabled(false);
-        MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-disabled",
-                "&c⚔ PvP has been disabled."));
+        String msg = ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-disabled",
+                "&c⚔ PvP has been disabled.");
+        MessageUtil.send(player, msg);
+        MessageUtil.sendActionBar(player, msg);
         SoundUtil.playConfigured(player, plugin.getConfig(), "toggle-off");
     }
 
