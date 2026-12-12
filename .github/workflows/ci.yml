@@ -8,8 +8,8 @@ on:
       - "**/*.md"
       - "**/*.txt"
       - "**/*.log"
+  # run on PRs to any branch so stacked PRs are all covered
   pull_request:
-    branches: [ "main" ]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
