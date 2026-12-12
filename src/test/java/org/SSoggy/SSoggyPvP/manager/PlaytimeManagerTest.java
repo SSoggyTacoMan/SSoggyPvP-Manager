@@ -181,6 +181,84 @@ class PlaytimeManagerTest {
     }
 
     @Test
+    void testNoAnnounceWhenDebtDoesNotIncrease() {
+        // ratio 0 -> milestones add no debt -> no announcement/sound/title
+        when(config.getInt("playtime.debt-ratio-seconds-per-minute", -1)).thenReturn(0);
+        playtimeManager.loadConfigValues();
+        data.setTotalPlaytimeSeconds(59);
+
+        playtimeManager.updatePlayerTimesAndDebt();
+
+        assertEquals(0, data.getPvpDebtSeconds());
+        assertEquals(1, data.getProcessedCycles());
+        mockedMessageUtil.verify(() -> MessageUtil.send(any(), anyString()), never());
+    }
+
+    @Test
+    void testNoSecondAnnounceWhenCapped() {
+        when(config.getLong("playtime.max-debt-seconds", 0)).thenReturn(10L);
+        when(config.getInt("playtime.forced-seconds", -1)).thenReturn(1200);
+        playtimeManager.loadConfigValues();
+        data.setTotalPlaytimeSeconds(59);
+
+        playtimeManager.updatePlayerTimesAndDebt(); // debt capped at 10, announced once
+        assertEquals(10, data.getPvpDebtSeconds());
+
+        data.setTotalPlaytimeSeconds(119);
+        playtimeManager.updatePlayerTimesAndDebt(); // would be 1210, still capped at 10
+
+        assertEquals(10, data.getPvpDebtSeconds());
+        // exactly one announcement (the initial activation), no "extended" spam
+        mockedMessageUtil.verify(() -> MessageUtil.send(eq(player), contains("Forced PvP activated")), times(1));
+        mockedMessageUtil.verify(() -> MessageUtil.send(any(), contains("extended")), never());
+    }
+
+    @Test
+    void testBossBarRemovedWhenDisabledAfterReload() {
+        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
+        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
+        playtimeManager.loadConfigValues();
+
+        BossBar bar = mock(BossBar.class);
+        mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
+                .thenReturn(bar);
+
+        data.setPvpDebtSeconds(100);
+        playtimeManager.updatePlayerTimesAndDebt();
+        verify(bar).addPlayer(player);
+
+        // admin disables boss bars and reloads -> bar must disappear on next tick
+        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(false);
+        playtimeManager.loadConfigValues();
+        playtimeManager.updatePlayerTimesAndDebt();
+
+        verify(bar).removeAll();
+    }
+
+    @Test
+    void testBossBarAppearanceReappliedAfterReload() {
+        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
+        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
+        when(config.getString("playtime.bossbar.color")).thenReturn("BLUE");
+        playtimeManager.loadConfigValues();
+
+        BossBar bar = mock(BossBar.class);
+        mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
+                .thenReturn(bar);
+
+        data.setPvpDebtSeconds(100);
+        playtimeManager.updatePlayerTimesAndDebt();
+
+        // reload with a different color -> existing bar gets the new appearance
+        when(config.getString("playtime.bossbar.color")).thenReturn("GREEN");
+        playtimeManager.loadConfigValues();
+        playtimeManager.updatePlayerTimesAndDebt();
+
+        verify(bar, atLeastOnce()).setColor(BarColor.GREEN);
+        verify(bar, atLeastOnce()).setStyle(any(BarStyle.class));
+    }
+
+    @Test
     void testBossBarCreatedWhileInDebtAndRemovedWhenDone() {
         when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
         when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);

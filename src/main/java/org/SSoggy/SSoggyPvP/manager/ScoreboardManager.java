@@ -102,8 +102,9 @@ public class ScoreboardManager {
         boolean inZone = plugin.getZoneManager().getZoneAt(player.getLocation()) != null;
         long debt = data.getPvpDebtSeconds();
         long cycle = plugin.getPlaytimeManager().getCycleSeconds();
+        // next unprocessed milestone, so a changed cycle length stays correct
         long nextCycle = (!forced && cycle > 0 && !player.hasPermission("pvptoggle.bypass"))
-                ? cycle - (data.getTotalPlaytimeSeconds() % cycle) : 0;
+                ? Math.max(0, (data.getProcessedCycles() + 1L) * cycle - data.getTotalPlaytimeSeconds()) : 0;
         long combat = plugin.getPvPManager().getCombatRemainingSeconds(player);
 
         List<String> lines = buildLines(effective, forced, inZone ? "Zone" : "Debt",

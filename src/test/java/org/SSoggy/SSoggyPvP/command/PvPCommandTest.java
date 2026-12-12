@@ -146,6 +146,24 @@ class PvPCommandTest {
     }
 
     @Test
+    void testStatusCountdownUsesNextMilestoneAfterCycleChange() {
+        // 3h30m played, 3 processed cycles under an old 60m cycle; cycle changed to 120m.
+        // Countdown must be (3+1)*120m - 3h30m = 4h30m, not 120m - (3h30m % 120m) = 30m.
+        when(pvpManager.isEffectivePvPEnabled(player)).thenReturn(false);
+        when(pvpManager.isForcedPvP(player)).thenReturn(false);
+        when(player.hasPermission("pvptoggle.bypass")).thenReturn(false);
+        when(playtimeManager.getCycleSeconds()).thenReturn(7200L);
+        data.setTotalPlaytimeSeconds(12600);
+        data.setProcessedCycles(3);
+
+        command.onCommand(player, null, "pvp", new String[]{"status"});
+
+        verify(player).sendMessage(contains("4h 30m 0s"));
+        // the old (wrong) modulo-based value would have been just "30m 0s"
+        verify(player, never()).sendMessage(contains("§f30m 0s"));
+    }
+
+    @Test
     void testMenuSubcommandOpensGui() {
         FileConfiguration config = plugin.getConfig();
         when(config.getBoolean("gui.enabled", true)).thenReturn(true);

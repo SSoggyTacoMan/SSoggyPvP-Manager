@@ -162,10 +162,11 @@ public class PvPCommand implements TabExecutor {
                     plugin.getPvPManager().getCombatRemainingSeconds(player)) + " left)");
         } else if (!forced && !player.hasPermission("pvptoggle.bypass")) {
             // show how long until the next playtime cycle forces PvP
+            // counted from the next unprocessed milestone so a changed cycle length stays correct
             long cycle = plugin.getPlaytimeManager().getCycleSeconds();
             if (cycle > 0) {
-                long intoCycle = data.getTotalPlaytimeSeconds() % cycle;
-                long remaining = cycle - intoCycle;
+                long remaining = Math.max(0,
+                        (data.getProcessedCycles() + 1L) * cycle - data.getTotalPlaytimeSeconds());
                 MessageUtil.send(player, "&7Next forced PvP in: &f" + MessageUtil.formatTime(remaining));
             }
         }
