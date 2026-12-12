@@ -51,6 +51,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(combatListener, this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(zoneListener, this);
+        zoneListener.startPreviewTask();
 
         // commands
         PvPCommand pvpCmd = new PvPCommand(this);
@@ -73,6 +74,7 @@ public class PvPTogglePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (playtimeManager != null) playtimeManager.stopTracking();
+        if (zoneListener != null) zoneListener.stopPreviewTask();
 
         // sync saves on shutdown so data is persisted
         // async saves are fine during normal operation, but shutdown must finish writes

@@ -86,6 +86,12 @@ zone-bossbar:
   style: SOLID      # SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
   title: "&c&l⚔ FORCED PvP ZONE"
 
+# Live particle preview of the wand selection while holding the wand (admins only)
+zone-preview:
+  enabled: true
+  particle: FLAME   # any valid Bukkit Particle name
+  max-points-per-edge: 20   # 1-50, caps particles per cuboid edge
+
 # Zone exit message cooldowns (per player, in seconds)
 # Controls how often players can receive "you left a forced PvP zone" messages.
 # Set to 0 to send message every time (no cooldown).

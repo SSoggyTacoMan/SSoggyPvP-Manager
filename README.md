@@ -139,6 +139,8 @@ The plugin configuration is located at `plugins/SSoggyPvP-Manager/config.yml`.
 | `playtime.bossbar.enabled` | Boss bar countdown while in debt | `true` |
 | `zone-wand-material` | Material for zone selection wand | `BLAZE_ROD` |
 | `zone-wand-name` | Display name of the zone selection wand | `&ePvP Zone Selector` |
+| `zone-bossbar.enabled` | Boss bar while inside a forced zone | `true` |
+| `zone-preview.enabled` | Particle outline of the wand selection | `true` |
 | `sounds.enabled` | Master switch for all plugin sounds | `true` |
 | `save-interval` | Auto-save interval in minutes | `5` |
 | `debug` | Enable debug logging | `false` |

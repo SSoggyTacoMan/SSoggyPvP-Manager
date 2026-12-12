@@ -49,6 +49,11 @@ zone-bossbar:
   style: SOLID
   title: "&c&l⚔ FORCED PvP ZONE"
 
+zone-preview:
+  enabled: true
+  particle: FLAME
+  max-points-per-edge: 20
+
 zone-exit-cooldowns:
   chat: 3
   actionbar: 0
@@ -167,6 +172,17 @@ zone-bossbar:
 ```
 
 While a player is inside a forced PvP zone, a boss bar is shown at the top of their screen. Set `enabled: false` to disable it.
+
+## Zone Preview Particles
+
+```yaml
+zone-preview:
+  enabled: true
+  particle: FLAME
+  max-points-per-edge: 20
+```
+
+Admins holding the wand see a live particle outline of their current two-corner selection. `particle` accepts any Bukkit particle name; `max-points-per-edge` (1-50) caps the particle count per cuboid edge.
 
 ## Sounds
 

@@ -41,6 +41,15 @@ Both corners must be in the same world. Zone names may contain 1-32 letters, dig
 
 The selection is cleared after a successful create, so you can immediately select a new zone.
 
+While holding the wand with both corners selected, you see a live particle outline of the selection:
+
+```yaml
+zone-preview:
+  enabled: true
+  particle: FLAME
+  max-points-per-edge: 20
+```
+
 Example:
 
 ```bash

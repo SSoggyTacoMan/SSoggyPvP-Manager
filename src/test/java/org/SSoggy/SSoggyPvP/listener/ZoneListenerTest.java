@@ -320,6 +320,45 @@ class ZoneListenerTest {
     }
 
     @Test
+    void testRenderPreviews_DrawsEdgesForAdminHoldingWand() {
+        when(config.getBoolean("zone-preview.enabled", true)).thenReturn(true);
+        listener.loadConfig();
+
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        Location pos1 = new Location(world, 0, 64, 0);
+        Location pos2 = new Location(world, 10, 70, 10);
+        when(zoneManager.getSelection(player.getUniqueId())).thenReturn(new Location[]{pos1, pos2});
+
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
+            mockedBukkit.when(Bukkit::getOnlinePlayers).thenReturn(java.util.List.of(player));
+
+            listener.renderPreviews();
+
+            verify(player, atLeastOnce()).spawnParticle(eq(org.bukkit.Particle.FLAME),
+                    anyDouble(), anyDouble(), anyDouble(), anyInt(),
+                    anyDouble(), anyDouble(), anyDouble(), anyDouble());
+        }
+    }
+
+    @Test
+    void testRenderPreviews_SkipsWithoutSelection() {
+        when(config.getBoolean("zone-preview.enabled", true)).thenReturn(true);
+        listener.loadConfig();
+        when(zoneManager.getSelection(player.getUniqueId())).thenReturn(null);
+
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class)) {
+            mockedBukkit.when(Bukkit::getOnlinePlayers).thenReturn(java.util.List.of(player));
+
+            listener.renderPreviews();
+
+            verify(player, never()).spawnParticle(any(org.bukkit.Particle.class),
+                    anyDouble(), anyDouble(), anyDouble(), anyInt(),
+                    anyDouble(), anyDouble(), anyDouble(), anyDouble());
+        }
+    }
+
+    @Test
     void testQuit_CleansUpBossBar() {
         when(config.getBoolean("zone-bossbar.enabled", true)).thenReturn(true);
         listener.loadConfig();

@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -41,6 +42,11 @@ public class ZoneListener implements Listener {
     private String zoneBossbarTitle;
     // active zone boss bars, one per player inside a zone
     private final Map<UUID, org.bukkit.boss.BossBar> zoneBars = new ConcurrentHashMap<>();
+    // wand selection preview particles
+    private org.bukkit.scheduler.BukkitTask previewTask;
+    private boolean previewEnabled;
+    private org.bukkit.Particle previewParticle;
+    private int previewMaxPointsPerEdge;
 
     public ZoneListener(PvPTogglePlugin plugin) {
         this.plugin = plugin;
@@ -74,6 +80,74 @@ public class ZoneListener implements Listener {
                 plugin.getConfig().getString("zone-bossbar.style"), org.bukkit.boss.BarStyle.SOLID);
         this.zoneBossbarTitle = ConfigUtil.getMessage(plugin.getConfig(), "zone-bossbar.title",
                 "&c&l⚔ FORCED PvP ZONE");
+
+        this.previewEnabled = plugin.getConfig().getBoolean("zone-preview.enabled", true);
+        this.previewParticle = parseEnum(org.bukkit.Particle.class,
+                plugin.getConfig().getString("zone-preview.particle"), org.bukkit.Particle.FLAME);
+        this.previewMaxPointsPerEdge = Math.max(1, Math.min(50,
+                plugin.getConfig().getInt("zone-preview.max-points-per-edge", 20)));
+    }
+
+    /** Starts the repeating task that renders wand selection previews for admins. */
+    public void startPreviewTask() {
+        previewTask = new org.bukkit.scheduler.BukkitRunnable() {
+            @Override
+            public void run() {
+                renderPreviews();
+            }
+        }.runTaskTimer(plugin, 10L, 10L);
+    }
+
+    public void stopPreviewTask() {
+        if (previewTask != null) previewTask.cancel();
+        previewTask = null;
+    }
+
+    void renderPreviews() {
+        if (!previewEnabled) return;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!player.hasPermission("pvptoggle.admin")) continue;
+            if (!isZoneWand(player.getInventory().getItemInMainHand())) continue;
+            Location[] sel = plugin.getZoneManager().getSelection(player.getUniqueId());
+            if (sel == null || sel[0] == null || sel[1] == null) continue;
+            if (sel[0].getWorld() == null || !sel[0].getWorld().equals(sel[1].getWorld())) continue;
+            drawCuboidEdges(player, sel[0], sel[1]);
+        }
+    }
+
+    private void drawCuboidEdges(Player player, Location a, Location b) {
+        int x1 = Math.min(a.getBlockX(), b.getBlockX());
+        int y1 = Math.min(a.getBlockY(), b.getBlockY());
+        int z1 = Math.min(a.getBlockZ(), b.getBlockZ());
+        int x2 = Math.max(a.getBlockX(), b.getBlockX()) + 1;
+        int y2 = Math.max(a.getBlockY(), b.getBlockY()) + 1;
+        int z2 = Math.max(a.getBlockZ(), b.getBlockZ()) + 1;
+
+        // 12 cuboid edges, each sampled with at most previewMaxPointsPerEdge points
+        drawEdge(player, x1, y1, z1, x2, y1, z1);
+        drawEdge(player, x1, y2, z1, x2, y2, z1);
+        drawEdge(player, x1, y1, z2, x2, y1, z2);
+        drawEdge(player, x1, y2, z2, x2, y2, z2);
+        drawEdge(player, x1, y1, z1, x1, y2, z1);
+        drawEdge(player, x2, y1, z1, x2, y2, z1);
+        drawEdge(player, x1, y1, z2, x1, y2, z2);
+        drawEdge(player, x2, y1, z2, x2, y2, z2);
+        drawEdge(player, x1, y1, z1, x1, y1, z2);
+        drawEdge(player, x2, y1, z1, x2, y1, z2);
+        drawEdge(player, x1, y2, z1, x1, y2, z2);
+        drawEdge(player, x2, y2, z1, x2, y2, z2);
+    }
+
+    private void drawEdge(Player player, double x1, double y1, double z1,
+                          double x2, double y2, double z2) {
+        double length = Math.max(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)), Math.abs(z2 - z1));
+        int points = (int) Math.min(previewMaxPointsPerEdge, Math.max(1, Math.ceil(length)));
+        for (int i = 0; i <= points; i++) {
+            double t = (double) i / points;
+            player.spawnParticle(previewParticle,
+                    x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t,
+                    1, 0, 0, 0, 0);
+        }
     }
 
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
