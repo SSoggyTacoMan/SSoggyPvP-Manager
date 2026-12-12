@@ -132,6 +132,33 @@ class PlaytimeManagerTest {
     }
 
     @Test
+    void testNewPlayerGraceSkipsDebt() {
+        when(config.getInt("playtime.new-player-grace-minutes", 0)).thenReturn(2); // 120s grace
+        playtimeManager.loadConfigValues();
+        data.setTotalPlaytimeSeconds(59); // 60s cycle
+
+        playtimeManager.updatePlayerTimesAndDebt(); // playtime -> 60, cycle crossed, but 60 < 120 grace
+
+        assertEquals(0, data.getPvpDebtSeconds());
+        assertEquals(1, data.getProcessedCycles()); // cycle consumed without debt
+    }
+
+    @Test
+    void testDebtAppliesAfterGraceExpires() {
+        when(config.getInt("playtime.new-player-grace-minutes", 0)).thenReturn(2); // 120s grace
+        playtimeManager.loadConfigValues();
+        data.setTotalPlaytimeSeconds(59);
+
+        playtimeManager.updatePlayerTimesAndDebt(); // playtime -> 60, cycle 1 crossed during grace
+        assertEquals(0, data.getPvpDebtSeconds());
+
+        data.setTotalPlaytimeSeconds(119);
+        playtimeManager.updatePlayerTimesAndDebt(); // playtime -> 120, cycle 2 crossed, grace over
+
+        assertEquals(30, data.getPvpDebtSeconds()); // exactly one new cycle past the grace period
+    }
+
+    @Test
     void testBypassSkipsDebt() {
         when(player.hasPermission("pvptoggle.bypass")).thenReturn(true);
         data.setTotalPlaytimeSeconds(59);

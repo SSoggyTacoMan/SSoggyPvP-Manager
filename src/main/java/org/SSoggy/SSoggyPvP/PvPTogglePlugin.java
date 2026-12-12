@@ -64,9 +64,11 @@ public class PvPTogglePlugin extends JavaPlugin {
 
         playtimeManager.startTracking();
 
-        UpdateChecker updateChecker = new UpdateChecker(this);
-        getServer().getPluginManager().registerEvents(updateChecker, this);
-        updateChecker.check();
+        if (getConfig().getBoolean("check-for-updates", true)) {
+            UpdateChecker updateChecker = new UpdateChecker(this);
+            getServer().getPluginManager().registerEvents(updateChecker, this);
+            updateChecker.check();
+        }
 
         getLogger().log(Level.INFO, "SSoggyPvP-Manager v{0} enabled!", getDescription().getVersion());
     }

@@ -1,4 +1,21 @@
-# SSoggyPvP-Manager config
+# ═══════════════════════════════════════════════════════════════════════════
+#  SSoggyPvP-Manager Configuration
+# ═══════════════════════════════════════════════════════════════════════════
+#  PvP toggle with forced zones and playtime-based forced PvP.
+#  Docs: https://SSoggyTacoMan.github.io/SSoggyPvP-Manager/
+#
+#  QUICK SETUP:
+#  ┌─────────────────────────────────────────────────────────────────────┐
+#  │  1. Drop the jar into plugins/ and start the server once.           │
+#  │  2. Players use /pvp on|off|toggle|status.                          │
+#  │  3. Admins: /pvpadmin wand → select 2 corners → zone create <name>. │
+#  │  4. Tune the playtime section below if the defaults don't fit.      │
+#  │  5. Apply changes anytime with /pvpadmin reload.                    │
+#  └─────────────────────────────────────────────────────────────────────┘
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Check for plugin updates on startup (GitHub releases)
+check-for-updates: true
 
 # Default PvP state for new players (true = PvP on by default)
 default-pvp-state: false
@@ -53,6 +70,10 @@ playtime:
   debt-ratio-seconds-per-minute: -1
   # Maximum accumulated forced PvP debt in seconds (0 = unlimited)
   max-debt-seconds: 0
+
+  # Grace period for new players: minutes of playtime before forced PvP debt
+  # can start (cycles during grace pass without debt). 0 = off
+  new-player-grace-minutes: 0
 
   # Whether playtime should accumulate when a player is online alone
   solo-accumulate: true

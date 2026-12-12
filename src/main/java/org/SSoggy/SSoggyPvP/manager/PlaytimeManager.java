@@ -35,6 +35,7 @@ public class PlaytimeManager {
     private boolean announceDebt;
     private boolean actionbarCountdown;
     private long chatReminderInterval;    // seconds, 0 = off
+    private long newPlayerGraceSeconds;   // seconds of playtime before debt can start, 0 = off
     private boolean bossbarEnabled;
     private BarColor bossbarColor;
     private BarStyle bossbarStyle;
@@ -96,6 +97,7 @@ public class PlaytimeManager {
         this.announceDebt = plugin.getConfig().getBoolean("playtime.announce-debt", true);
         this.actionbarCountdown = plugin.getConfig().getBoolean("playtime.actionbar-countdown", true);
         this.chatReminderInterval = Math.max(0, plugin.getConfig().getLong("playtime.chat-reminder-interval", 0));
+        this.newPlayerGraceSeconds = Math.max(0, plugin.getConfig().getInt("playtime.new-player-grace-minutes", 0)) * 60L;
 
         this.bossbarEnabled = plugin.getConfig().getBoolean("playtime.bossbar.enabled", true);
         this.bossbarColor = parseEnum(BarColor.class, plugin.getConfig().getString("playtime.bossbar.color"), BarColor.RED);
@@ -192,6 +194,10 @@ public class PlaytimeManager {
 
         int newCycles = currentCycles - data.getProcessedCycles();
         data.setProcessedCycles(currentCycles);
+
+        // new-player grace period: cycles pass without debt until the player
+        // has accumulated enough playtime
+        if (newPlayerGraceSeconds > 0 && data.getTotalPlaytimeSeconds() < newPlayerGraceSeconds) return;
 
         if (player.hasPermission("pvptoggle.bypass")) return;
 
@@ -299,5 +305,9 @@ public class PlaytimeManager {
 
     public long getForcedDebtSeconds() {
         return forcedDebtSeconds;
+    }
+
+    public long getNewPlayerGraceSeconds() {
+        return newPlayerGraceSeconds;
     }
 }

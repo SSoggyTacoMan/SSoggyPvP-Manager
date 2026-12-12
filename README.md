@@ -1,5 +1,10 @@
 # SSoggyPvP-Manager
 
+[![CI Tests](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/actions/workflows/ci.yml)
+[![Build Plugin Release](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/actions/workflows/build-plugin-release.yml/badge.svg)](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/actions/workflows/build-plugin-release.yml)
+
+**Version 2.3.0** | Minecraft 1.20+ | Bukkit/Spigot/Paper/Purpur | [GitHub](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager) | [Documentation](https://SSoggyTacoMan.github.io/SSoggyPvP-Manager/)
+
 A comprehensive Minecraft PvP management plugin that provides players with control over their PvP status while giving administrators powerful tools to enforce PvP in specific zones and through playtime-based mechanics.
 
 ## Features
@@ -105,6 +110,7 @@ playtime:
   forced-minutes: 20                 # Legacy: Minutes of forced PvP per cycle
   debt-ratio-seconds-per-minute: -1 # If >= 0: debt per cycle = minutes-per-cycle * ratio (overrides forced-seconds)
   max-debt-seconds: 0                # Cap on accumulated debt (0 = unlimited)
+  new-player-grace-minutes: 0        # Playtime grace period before debt can start (0 = off)
   solo-accumulate: true              # Whether playtime should accumulate when a player is online alone
   solo-forced: false                 # Whether forced PvP debt should decrease when a player is online alone
   announce-debt: true                # Chat message when debt starts/extends
@@ -132,6 +138,8 @@ The plugin configuration is located at `plugins/SSoggyPvP-Manager/config.yml`.
 | `playtime.forced-minutes` | Duration of forced PvP in minutes (Legacy) | `20` |
 | `playtime.debt-ratio-seconds-per-minute` | Seconds of debt per playtime minute (-1 = off) | `-1` |
 | `playtime.max-debt-seconds` | Cap on accumulated debt (0 = unlimited) | `0` |
+| `playtime.new-player-grace-minutes` | Grace period before debt can start | `0` |
+| `check-for-updates` | Check GitHub releases for updates on startup | `true` |
 | `playtime.solo-accumulate` | Accumulate playtime when player is online alone | `true` |
 | `playtime.solo-forced` | Decrease debt when player is online alone | `false` |
 | `playtime.announce-debt` | Chat message when debt starts/extends | `true` |

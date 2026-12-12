@@ -20,6 +20,7 @@ The config controls:
 ## Core Settings
 
 ```yaml
+check-for-updates: true
 default-pvp-state: false
 
 playtime:
@@ -29,6 +30,7 @@ playtime:
   forced-minutes: 20
   debt-ratio-seconds-per-minute: -1
   max-debt-seconds: 0
+  new-player-grace-minutes: 0
   solo-accumulate: true
   solo-forced: false
   announce-debt: true
@@ -143,6 +145,8 @@ playtime:
 - `forced-minutes`: legacy support; how many minutes forced PvP lasts for each processed cycle
 - `debt-ratio-seconds-per-minute`: if >= 0, debt per cycle = `minutes-per-cycle` × ratio (overrides `forced-seconds`/`forced-minutes`); -1 disables
 - `max-debt-seconds`: cap on total accumulated debt; 0 = unlimited
+- `new-player-grace-minutes`: minutes of playtime before forced PvP debt can start (cycles during grace pass without debt); 0 = off
+- `check-for-updates`: check GitHub releases for a newer version on startup
 - `solo-accumulate`: whether playtime accumulates when a player is online alone
 - `solo-forced`: whether forced PvP debt counts down when a player is online alone
 - `announce-debt`: send a chat message when debt starts or is extended

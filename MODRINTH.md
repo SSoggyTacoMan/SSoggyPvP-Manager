@@ -1,6 +1,12 @@
 # SSoggyPvP-Manager
 
+**Version 2.3.0** | Minecraft 1.20+ | Bukkit/Spigot/Paper/Purpur | Java 17+
+
 A powerful and flexible PvP management plugin for Minecraft servers. Give players control over their PvP status while enforcing PvP in zones and through a playtime debt system.
+
+> **[Read the Full Documentation Wiki →](https://SSoggyTacoMan.github.io/SSoggyPvP-Manager/)** — installation, configuration reference, commands, and troubleshooting.
+
+---
 
 ## Key Features
 
@@ -17,11 +23,19 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 
 **Playtime Debt System**
 - Every X minutes of playtime triggers a forced PvP period
-- Configurable cycle length, debt per cycle, per-minute debt ratio, and a max debt cap
+- Configurable cycle length, debt per cycle, per-minute debt ratio, max debt cap, and a new-player grace period
 - Debt only counts down when 2+ players are online (configurable)
 - Logging out does not clear debt
 - Boss bar + action bar countdown, optional chat reminders, and sounds while forced
 - Bypass permission for staff/VIPs
+
+---
+
+## Requirements
+
+- **Minecraft:** 1.20 or newer
+- **Server:** Bukkit, Spigot, Paper, or Purpur
+- **Java:** 17 or newer
 
 **Highly Configurable**
 - Every message customizable with `&` color codes and `%time%` placeholders
@@ -32,9 +46,11 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 ## Quick Start
 
 1. Drop the jar into your server's `plugins/` directory and start the server
-2. Players use `/pvp on` / `/pvp off` / `/pvp status`
-3. Admins run `/pvpadmin wand`, select two corners, then `/pvpadmin zone create <name>`
+2. Players use `/pvp on` / `/pvp off` / `/pvp toggle` / `/pvp status`
+3. Admins run `/pvpadmin wand`, select two corners (watch the particle outline), then `/pvpadmin zone create <name>`
 4. Tune everything in `plugins/SSoggyPvP-Manager/config.yml` and apply with `/pvpadmin reload`
+
+---
 
 ## Commands
 
@@ -64,6 +80,8 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 | `pvptoggle.admin` | Use `/pvpadmin` commands | op |
 | `pvptoggle.bypass` | Skip playtime debt | op |
 
+---
+
 ## Configuration Highlights
 
 ```yaml
@@ -82,12 +100,6 @@ playtime:
 
 All messages live under `messages:` and support `&` color codes with a `%time%` placeholder. Sounds live under `sounds:`.
 
-## Compatibility
-
-- Minecraft 1.20+
-- Bukkit, Spigot, Paper, Purpur
-- Java 17+
-
 ## Data Storage
 
 Player data and zones are stored in YAML files with automatic saving:
@@ -96,9 +108,11 @@ Player data and zones are stored in YAML files with automatic saving:
 - On player logout
 - On server shutdown
 
+---
+
 ## Support
 
-Bug reports, feature requests, and questions: open an issue on the GitHub repository.
+Bug reports, feature requests, and questions: open an issue on the [GitHub repository](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/issues).
 
 ## License
 
