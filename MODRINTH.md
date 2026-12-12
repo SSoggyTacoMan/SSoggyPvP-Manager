@@ -11,8 +11,8 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 
 **Forced PvP Zones**
 - Create rectangular forced PvP zones with an easy-to-use wand tool
-- Configurable wand material and name
-- Enter/exit messages, action bars, and sounds
+- Configurable wand material and name, plus a live particle preview of your selection
+- Enter/exit messages, action bars, sounds, and a boss bar while inside
 - Perfect for arenas, dungeons, event areas, and contested regions
 
 **Playtime Debt System**
@@ -53,6 +53,7 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 - `/pvpadmin player <name> info` — view player data
 - `/pvpadmin player <name> reset` — reset player data
 - `/pvpadmin player <name> setdebt <duration>` — set debt (`300`, `20m`, `1h30m`)
+- `/pvpadmin player <name> setpvp <on|off>` — set a player's PvP toggle
 - `/pvpadmin reload` — reload configuration
 
 ## Permissions

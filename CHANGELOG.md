@@ -21,6 +21,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Boss bar countdown while forced PvP debt is active (`playtime.bossbar.*`)
 - Boss bar shown while inside a forced PvP zone (`zone-bossbar.*`)
 - Live particle preview of the wand selection while holding the wand (`zone-preview.*`)
+- `/pvpadmin player <name> setpvp <on|off>` to set a player's toggle directly
 - Zone creation reports the zone size; zone list shows the zone count
 - Configurable sounds for toggles, zone enter/exit, and debt start/end (`sounds.*`)
 - Playtime debt customization: `debt-ratio-seconds-per-minute`, `max-debt-seconds`, `announce-debt`, `actionbar-countdown`, `chat-reminder-interval`

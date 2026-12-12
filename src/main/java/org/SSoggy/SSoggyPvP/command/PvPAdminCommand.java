@@ -188,7 +188,7 @@ public class PvPAdminCommand implements TabExecutor {
 
     private void handlePlayer(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> <info|reset|setdebt>");
+            MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> <info|reset|setdebt|setpvp>");
             return;
         }
 
@@ -214,6 +214,17 @@ public class PvPAdminCommand implements TabExecutor {
                 plugin.getPvPManager().resetPlayerData(uuid);
                 MessageUtil.send(sender, "&aAll data for '&f" + playerName + "&a' has been reset.");
             }
+            case "setpvp" -> {
+                if (args.length < 4
+                        || !(args[3].equalsIgnoreCase("on") || args[3].equalsIgnoreCase("off"))) {
+                    MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> setpvp <on|off>");
+                    return;
+                }
+                boolean enabled = args[3].equalsIgnoreCase("on");
+                data.setPvpEnabled(enabled);
+                MessageUtil.send(sender, "&aPvP toggle for '&f" + playerName + "&a' set to "
+                        + (enabled ? "&aOn" : "&cOff"));
+            }
             case "setdebt" -> {
                 if (args.length < 4) {
                     MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> setdebt <duration>");
@@ -231,7 +242,7 @@ public class PvPAdminCommand implements TabExecutor {
                         "&aPvP debt for '&f" + playerName + "&a' set to &f"
                                 + MessageUtil.formatTime(data.getPvpDebtSeconds()));
             }
-            default -> MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> <info|reset|setdebt>");
+            default -> MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> <info|reset|setdebt|setpvp>");
         }
     }
 
@@ -250,6 +261,7 @@ public class PvPAdminCommand implements TabExecutor {
         MessageUtil.send(sender, "&e/pvpadmin player <name> info &7— player info");
         MessageUtil.send(sender, "&e/pvpadmin player <name> reset &7— reset player data");
         MessageUtil.send(sender, "&e/pvpadmin player <name> setdebt <duration> &7— set PvP debt (e.g. 300, 20m, 1h)");
+        MessageUtil.send(sender, "&e/pvpadmin player <name> setpvp <on|off> &7— set a player's PvP toggle");
         MessageUtil.send(sender, "&e/pvpadmin reload &7— reload config");
     }
 
@@ -271,12 +283,16 @@ public class PvPAdminCommand implements TabExecutor {
                         && (args[1].equalsIgnoreCase(SUB_DELETE) || args[1].equalsIgnoreCase("info"))) {
                     completions.addAll(plugin.getZoneManager().getZoneNames());
                 } else if (args[0].equalsIgnoreCase(SUB_PLAYER)) {
-                    completions.addAll(Arrays.asList("info", "reset", "setdebt"));
+                    completions.addAll(Arrays.asList("info", "reset", "setdebt", "setpvp"));
                 }
             }
             case 4 -> {
-                if (args[0].equalsIgnoreCase(SUB_PLAYER) && args[2].equalsIgnoreCase("setdebt")) {
-                    completions.addAll(Arrays.asList("0", "300", "600", "1200", "20m", "1h", "1h30m"));
+                if (args[0].equalsIgnoreCase(SUB_PLAYER)) {
+                    if (args[2].equalsIgnoreCase("setdebt")) {
+                        completions.addAll(Arrays.asList("0", "300", "600", "1200", "20m", "1h", "1h30m"));
+                    } else if (args[2].equalsIgnoreCase("setpvp")) {
+                        completions.addAll(Arrays.asList("on", "off"));
+                    }
                 }
             }
         }

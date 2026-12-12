@@ -128,6 +128,14 @@ Set a player's forced PvP debt directly. Accepts plain seconds (`300`) or durati
 /pvpadmin player Steve setdebt 1h30m
 ```
 
+### `/pvpadmin player <name> setpvp <on|off>`
+
+Set a player's manual PvP toggle directly.
+
+```bash
+/pvpadmin player Steve setpvp on
+```
+
 ### `/pvpadmin reload`
 
 Reload `config.yml` from disk.

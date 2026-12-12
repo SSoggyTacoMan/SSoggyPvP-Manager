@@ -50,6 +50,7 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 | `/pvpadmin player <name> info` | View player PvP information | `pvptoggle.admin` |
 | `/pvpadmin player <name> reset` | Reset player's PvP data | `pvptoggle.admin` |
 | `/pvpadmin player <name> setdebt <duration>` | Set player's forced PvP debt (`300`, `20m`, `1h30m`) | `pvptoggle.admin` |
+| `/pvpadmin player <name> setpvp <on|off>` | Set player's PvP toggle directly | `pvptoggle.admin` |
 | `/pvpadmin reload` | Reload configuration | `pvptoggle.admin` |
 
 ## Permissions
