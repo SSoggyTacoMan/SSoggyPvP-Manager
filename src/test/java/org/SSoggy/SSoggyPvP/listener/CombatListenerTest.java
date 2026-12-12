@@ -105,6 +105,8 @@ class CombatListenerTest {
 
         verify(event).setCancelled(true);
         verify(attacker).sendMessage(contains("Attacker PvP blocked"));
+        // cancelled attacks must not combat-tag anyone
+        verify(pvpManager, never()).tagCombat(any());
     }
 
     @Test
@@ -126,6 +128,7 @@ class CombatListenerTest {
 
         verify(event).setCancelled(true);
         verify(attacker).sendMessage(contains("Victim PvP blocked"));
+        verify(pvpManager, never()).tagCombat(any());
     }
 
     @Test
