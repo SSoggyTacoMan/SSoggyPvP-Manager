@@ -209,6 +209,7 @@ public class PvPAdminCommand implements TabExecutor {
                 MessageUtil.send(sender, "&7Total playtime: &f" + MessageUtil.formatTime(data.getTotalPlaytimeSeconds()));
                 MessageUtil.send(sender, "&7Processed cycles: &f" + data.getProcessedCycles());
                 MessageUtil.send(sender, "&7PvP debt: &f" + MessageUtil.formatTime(data.getPvpDebtSeconds()));
+                MessageUtil.send(sender, "&7Scoreboard: " + (data.isScoreboardEnabled() ? "&aOn" : "&cOff"));
             }
             case "reset" -> {
                 plugin.getPvPManager().resetPlayerData(uuid);
