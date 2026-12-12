@@ -102,14 +102,16 @@ public class PlaytimeManager {
         this.bossbarEnabled = plugin.getConfig().getBoolean("playtime.bossbar.enabled", true);
         this.bossbarColor = parseEnum(BarColor.class, plugin.getConfig().getString("playtime.bossbar.color"), BarColor.RED);
         this.bossbarStyle = parseEnum(BarStyle.class, plugin.getConfig().getString("playtime.bossbar.style"), BarStyle.SOLID);
-        this.bossbarTitle = ConfigUtil.getMessage(plugin.getConfig(), "playtime.bossbar.title",
-                "&c&l⚔ Forced PvP &7— &f%time% &7remaining");
+        // Bukkit does not translate & codes in boss bar titles - colorize once at load
+        this.bossbarTitle = org.bukkit.ChatColor.translateAlternateColorCodes('&',
+                ConfigUtil.getMessage(plugin.getConfig(),
+                        "playtime.bossbar.title", "&c&l⚔ Forced PvP &7— &f%time% &7remaining"));
     }
 
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
         if (value == null || value.isBlank()) return fallback;
         try {
-            return Enum.valueOf(type, value.trim().toUpperCase());
+            return Enum.valueOf(type, value.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return fallback;
         }
@@ -201,23 +203,25 @@ public class PlaytimeManager {
 
         if (player.hasPermission("pvptoggle.bypass")) return;
 
-        long additionalDebt = (long) newCycles * forcedDebtSeconds;
-        long newDebt = data.getPvpDebtSeconds() + additionalDebt;
+        long oldDebt = data.getPvpDebtSeconds();
+        long newDebt = oldDebt + (long) newCycles * forcedDebtSeconds;
         if (maxDebtSeconds > 0) newDebt = Math.min(newDebt, maxDebtSeconds);
-        boolean alreadyInDebt = data.getPvpDebtSeconds() > 0;
+        boolean increased = newDebt > oldDebt;
+        boolean alreadyInDebt = oldDebt > 0;
         data.setPvpDebtSeconds(newDebt);
 
-        if (announceDebt) {
+        // only announce when debt actually grew (not for zero-ratio cycles or when capped)
+        if (announceDebt && increased) {
             String key = alreadyInDebt ? "messages.debt-extended" : "messages.debt-started";
             String def = alreadyInDebt
                     ? "&c&l⚔ Forced PvP extended! &7Duration: &f%time%"
                     : "&c&l⚔ Forced PvP activated! &7Duration: &f%time%";
             MessageUtil.send(player, withTime(key, def, data.getPvpDebtSeconds()));
+            SoundUtil.playConfigured(player, plugin.getConfig(), "debt-start");
+            org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "debt-start",
+                    "&c&l⚔ FORCED PvP ACTIVATED", "&f%time% &7of forced PvP",
+                    "%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
         }
-        SoundUtil.playConfigured(player, plugin.getConfig(), "debt-start");
-        org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "debt-start",
-                "&c&l⚔ FORCED PvP ACTIVATED", "&f%time% &7of forced PvP",
-                "%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
     }
 
     private void decrementPlayerDebt(Player player, PlayerData data, int onlinePlayerCount) {
@@ -269,11 +273,11 @@ public class PlaytimeManager {
     }
 
     private void updateDebtBar(Player player, PlayerData data) {
-        if (!bossbarEnabled) return;
         UUID id = player.getUniqueId();
         long debt = data.getPvpDebtSeconds();
 
-        if (debt <= 0 || player.hasPermission("pvptoggle.bypass")) {
+        // remove the bar when disabled (e.g. after a reload), debt is gone, or bypassed
+        if (!bossbarEnabled || debt <= 0 || player.hasPermission("pvptoggle.bypass")) {
             BossBar old = debtBars.remove(id);
             if (old != null) old.removeAll();
             return;
@@ -284,6 +288,9 @@ public class PlaytimeManager {
             created.addPlayer(player);
             return created;
         });
+        // re-apply appearance so config reloads affect existing bars too
+        bar.setColor(bossbarColor);
+        bar.setStyle(bossbarStyle);
         bar.setTitle(bossbarTitle.replace("%time%", MessageUtil.formatTime(debt)));
         // full bar at the per-cycle debt amount (or current debt when extended beyond it)
         double full = Math.max(forcedDebtSeconds, debt);

@@ -12,7 +12,8 @@ public final class ConfigUtil {
     public static Material getWandMaterial(FileConfiguration config) {
         try {
             String matConfig = config.getString("zone-wand-material");
-            return Material.valueOf((matConfig != null ? matConfig : "BLAZE_ROD").toUpperCase());
+            return Material.valueOf((matConfig != null ? matConfig : "BLAZE_ROD")
+                    .toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return Material.BLAZE_ROD;
         }

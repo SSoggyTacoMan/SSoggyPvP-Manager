@@ -46,8 +46,11 @@ public final class TimeUtil {
                 default -> -1L;
             };
             if (multiplier < 0) return -1;
-            if (value > Long.MAX_VALUE / multiplier) return -1; // overflow guard
-            total = Math.addExact(total, Math.multiplyExact(value, multiplier));
+            try {
+                total = Math.addExact(total, Math.multiplyExact(value, multiplier));
+            } catch (ArithmeticException e) {
+                return -1; // overflow
+            }
         }
         if (consumed != s.length() || consumed == 0) return -1;
         return total;
