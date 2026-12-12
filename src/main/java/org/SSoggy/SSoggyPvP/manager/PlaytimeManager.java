@@ -169,10 +169,11 @@ public class PlaytimeManager {
     }
 
     void updatePlayerTimesAndDebt() {
-        // cache online player count once per tick instead of reading multiple times
-        int onlinePlayerCount = Bukkit.getOnlinePlayers().size();
+        // fetch the online player collection once per tick instead of twice
+        java.util.Collection<? extends Player> onlinePlayers = Bukkit.getOnlinePlayers();
+        int onlinePlayerCount = onlinePlayers.size();
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : onlinePlayers) {
             PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
 
             if (soloAccumulate || onlinePlayerCount >= 2) {

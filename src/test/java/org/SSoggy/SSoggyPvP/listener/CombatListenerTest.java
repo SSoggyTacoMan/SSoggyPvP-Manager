@@ -1,10 +1,12 @@
 package org.SSoggy.SSoggyPvP.listener;
 
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -180,5 +182,55 @@ class CombatListenerTest {
 
         listener.onEntityDamageByEntity(eventTame);
         verify(pvpManager).isEffectivePvPEnabled(owner);
+    }
+
+    @Test
+    void testResolvePlayerAttacker_Tnt() {
+        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
+        Player victim = mock(Player.class);
+        Player attacker = mock(Player.class);
+        TNTPrimed tnt = mock(TNTPrimed.class);
+        when(tnt.getSource()).thenReturn(attacker);
+        when(event.getEntity()).thenReturn(victim);
+        when(event.getDamager()).thenReturn(tnt);
+        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
+
+        listener.onEntityDamageByEntity(event);
+
+        verify(pvpManager).isEffectivePvPEnabled(attacker);
+        verify(event, never()).setCancelled(anyBoolean());
+    }
+
+    @Test
+    void testResolvePlayerAttacker_TntBlockedWhenAttackerPvPOff() {
+        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
+        Player victim = mock(Player.class);
+        Player attacker = mock(Player.class);
+        TNTPrimed tnt = mock(TNTPrimed.class);
+        when(tnt.getSource()).thenReturn(attacker);
+        when(event.getEntity()).thenReturn(victim);
+        when(event.getDamager()).thenReturn(tnt);
+        when(pvpManager.isEffectivePvPEnabled(attacker)).thenReturn(false);
+        when(pvpManager.isEffectivePvPEnabled(victim)).thenReturn(true);
+
+        listener.onEntityDamageByEntity(event);
+
+        verify(event).setCancelled(true);
+    }
+
+    @Test
+    void testResolvePlayerAttacker_LingeringPotion() {
+        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
+        Player victim = mock(Player.class);
+        Player thrower = mock(Player.class);
+        AreaEffectCloud cloud = mock(AreaEffectCloud.class);
+        when(cloud.getSource()).thenReturn(thrower);
+        when(event.getEntity()).thenReturn(victim);
+        when(event.getDamager()).thenReturn(cloud);
+        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
+
+        listener.onEntityDamageByEntity(event);
+
+        verify(pvpManager).isEffectivePvPEnabled(thrower);
     }
 }

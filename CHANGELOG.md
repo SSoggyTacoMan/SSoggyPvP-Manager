@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to SSoggyPvP-Manager are documented here.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/).
+
+## [2.3.0] - 2026-12-12
+
+### Fixed
+- Test suite no longer fails to compile (`MessageUtilTest` ambiguous overload), CI builds are green again
+- TNT and lingering potions now respect the PvP toggle (previously bypassed it)
+- Zone names are validated (1-32 chars of letters/digits/`-`/`_`), preventing YAML path corruption in `zones.yml`
+- Console no longer gets a double message when running `/pvp` from console
+- Removed the invalid `api:` key from `plugin.yml`
+- Update checker now sends a `User-Agent` header
+- `/pvpadmin reload` now applies a changed `save-interval` immediately
+
+### Added
+- `/pvp toggle` subcommand
+- Boss bar countdown while forced PvP debt is active (`playtime.bossbar.*`)
+- Configurable sounds for toggles, zone enter/exit, and debt start/end (`sounds.*`)
+- Playtime debt customization: `debt-ratio-seconds-per-minute`, `max-debt-seconds`, `announce-debt`, `actionbar-countdown`, `chat-reminder-interval`
+- All player-facing messages are now config-driven with `%time%` / `%x%` / `%y%` / `%z%` placeholders
+- `/pvp status` shows a countdown to the next forced PvP cycle
+- `setdebt` accepts durations like `300`, `20m`, `1h30m`
+- Zone list shows the zone count, zone info shows the zone size, tab completion suggests debt durations
+- Configurable wand display name (`zone-wand-name`)
+- Issue templates and Dependabot config
+
+### Removed
+- Temporary `/pvpadmin simtime` test command (issue #17)
+- Leftover `pr_description.md` / `PR_DESCRIPTION.md` duplicates from the repo root
+
+### Changed
+- Wand selection is cleared after a successful zone creation
+- Docs (README, MODRINTH.md, docs site) updated and polished
+
+## [2.2.0] - previous release
+
+See the GitHub releases page for earlier history.

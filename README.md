@@ -4,7 +4,7 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 
 ## Features
 
-- Player-controlled PvP toggling (`/pvp on|off|toggle|status`)
+- Player-controlled PvP toggling (`/pvp on|off|toggle|status`); melee, projectiles, pets, TNT, and lingering potions are all covered
 - Administrator-defined forced PvP zones with a selection wand
 - Playtime-based forced PvP system with configurable cycles, debt ratio, and caps
 - Boss bar, action bar, chat reminders, and sounds while forced PvP is active

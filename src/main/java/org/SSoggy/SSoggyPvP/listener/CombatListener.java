@@ -1,9 +1,11 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -76,6 +78,16 @@ public class CombatListener implements Listener {
                 && tameable.isTamed()
                 && tameable.getOwner() instanceof Player owner) {
             return owner;
+        }
+        // TNT placed by a player still counts as that player's attack
+        if (damager instanceof TNTPrimed tnt
+                && tnt.getSource() instanceof Player owner) {
+            return owner;
+        }
+        // lingering potion thrown by a player
+        if (damager instanceof AreaEffectCloud cloud
+                && cloud.getSource() instanceof Player thrower) {
+            return thrower;
         }
         return null;
     }
