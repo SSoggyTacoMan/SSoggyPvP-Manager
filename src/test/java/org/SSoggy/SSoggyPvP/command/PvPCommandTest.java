@@ -146,11 +146,50 @@ class PvPCommandTest {
     }
 
     @Test
+    void testMenuSubcommandOpensGui() {
+        FileConfiguration config = plugin.getConfig();
+        when(config.getBoolean("gui.enabled", true)).thenReturn(true);
+
+        try (org.mockito.MockedStatic<org.SSoggy.SSoggyPvP.gui.PvPMenu> mockedMenu = mockStatic(org.SSoggy.SSoggyPvP.gui.PvPMenu.class)) {
+            command.onCommand(player, null, "pvp", new String[]{"menu"});
+            mockedMenu.verify(() -> org.SSoggy.SSoggyPvP.gui.PvPMenu.open(plugin, player));
+        }
+    }
+
+    @Test
+    void testMenuDisabledShowsMessage() {
+        FileConfiguration config = plugin.getConfig();
+        when(config.getBoolean("gui.enabled", true)).thenReturn(false);
+
+        try (org.mockito.MockedStatic<org.SSoggy.SSoggyPvP.gui.PvPMenu> mockedMenu = mockStatic(org.SSoggy.SSoggyPvP.gui.PvPMenu.class)) {
+            command.onCommand(player, null, "pvp", new String[]{"gui"});
+            mockedMenu.verify(() -> org.SSoggy.SSoggyPvP.gui.PvPMenu.open(any(), any()), never());
+        }
+        verify(player).sendMessage(contains("menu is disabled"));
+    }
+
+    @Test
+    void testBoardToggleFlipsAndUpdates() {
+        org.SSoggy.SSoggyPvP.manager.ScoreboardManager scoreboardManager =
+                mock(org.SSoggy.SSoggyPvP.manager.ScoreboardManager.class);
+        when(plugin.getScoreboardManager()).thenReturn(scoreboardManager);
+        assertTrue(data.isScoreboardEnabled()); // default
+
+        command.onCommand(player, null, "pvp", new String[]{"board"});
+
+        assertFalse(data.isScoreboardEnabled());
+        verify(scoreboardManager).updatePlayer(player);
+        verify(player).sendMessage(contains("disabled"));
+    }
+
+    @Test
     void testTabComplete() {
-        assertEquals(java.util.List.of("on", "off", "toggle", "status"),
+        assertEquals(java.util.List.of("on", "off", "toggle", "status", "menu", "board"),
                 command.onTabComplete(player, null, "pvp", new String[]{""}));
         assertEquals(java.util.List.of("on", "off"),
                 command.onTabComplete(player, null, "pvp", new String[]{"o"}));
+        assertEquals(java.util.List.of("menu"),
+                command.onTabComplete(player, null, "pvp", new String[]{"m"}));
         assertTrue(command.onTabComplete(player, null, "pvp", new String[]{"on", "x"}).isEmpty());
     }
 }

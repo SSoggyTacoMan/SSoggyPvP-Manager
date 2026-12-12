@@ -80,6 +80,7 @@ public class PvPManager {
         return playerDataMap.computeIfAbsent(playerUuid, k -> {
             PlayerData data = new PlayerData();
             data.setPvpEnabled(plugin.getConfig().getBoolean("default-pvp-state", false));
+            data.setScoreboardEnabled(plugin.getConfig().getBoolean("scoreboard.enabled", true));
             return data;
         });
     }
@@ -88,6 +89,7 @@ public class PvPManager {
     public void resetPlayerData(UUID playerUuid) {
         PlayerData data = new PlayerData();
         data.setPvpEnabled(plugin.getConfig().getBoolean("default-pvp-state", false));
+        data.setScoreboardEnabled(plugin.getConfig().getBoolean("scoreboard.enabled", true));
         playerDataMap.put(playerUuid, data);
     }
 
@@ -133,6 +135,8 @@ public class PvPManager {
                 data.setTotalPlaytimeSeconds(section.getLong("total-playtime-seconds", 0));
                 data.setProcessedCycles(section.getInt("processed-cycles", 0));
                 data.setPvpDebtSeconds(section.getLong("pvp-debt-seconds", 0));
+                data.setScoreboardEnabled(section.getBoolean("scoreboard",
+                        plugin.getConfig().getBoolean("scoreboard.enabled", true)));
                 playerDataMap.put(uuid, data);
             } catch (IllegalArgumentException e) {
                 plugin.getLogger().log(Level.WARNING,
@@ -163,6 +167,7 @@ public class PvPManager {
             config.set(path + ".total-playtime-seconds", data.getTotalPlaytimeSeconds());
             config.set(path + ".processed-cycles",       data.getProcessedCycles());
             config.set(path + ".pvp-debt-seconds",       data.getPvpDebtSeconds());
+            config.set(path + ".scoreboard",             data.isScoreboardEnabled());
         }
 
         synchronized (saveLock) {

@@ -200,6 +200,55 @@ messages:
 
 Any player-vs-player attack tags both players: `/pvp off` is blocked while the tag lasts (`%time%` shows the remaining time). Set `seconds: 0` to disable. `/pvp status` shows your combat state.
 
+## GUI Menu
+
+```yaml
+gui:
+  enabled: true
+  title: "&6&l⚔ SSoggyPvP"
+  toggle-on: "&a&lPvP: ON"
+  toggle-off: "&c&lPvP: OFF"
+  forced-lore: "&c&lFORCED: %reason%"
+  click-to-toggle: "&7Click to toggle PvP"
+  info-name: "&e&lYour Status"
+  close-name: "&c&lClose"
+  in-zone-name: "&e&lForced PvP Zone"
+  not-in-zone-name: "&7Not in a forced zone"
+```
+
+`/pvp menu` opens a clickable menu with a PvP toggle button (respects forced zones, debt, and the combat tag), a live status page, a zone indicator, and a close button. It refreshes every half second while open.
+
+## Screen Titles
+
+```yaml
+titles:
+  enabled: true
+  fade-in: 10
+  stay: 40
+  fade-out: 10
+  zone-enter:
+    title: "&c&l⚔ FORCED PvP ZONE"
+    subtitle: "&7You can't disable PvP here"
+  debt-start:
+    title: "&c&l⚔ FORCED PvP ACTIVATED"
+    subtitle: "&f%time% &7of forced PvP"
+  debt-end:
+    title: "&a&l✓ FORCED PvP ENDED"
+    subtitle: "&7You can toggle PvP freely again"
+```
+
+Big center-screen titles fire when entering a forced zone and when playtime debt starts or ends.
+
+## Scoreboard Sidebar
+
+```yaml
+scoreboard:
+  enabled: true
+  title: "&6&l⚔ SSoggyPvP"
+```
+
+A live sidebar with PvP state, forced status, debt, next forced cycle, combat tag, and playtime. Players toggle it with `/pvp board`; the choice is stored per player.
+
 ## Kill Feed
 
 ```yaml

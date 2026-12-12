@@ -15,6 +15,7 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 - Boss bar while inside a forced zone, plus boss bar, action bar, chat reminders, and sounds while forced PvP debt is active
 - Kill feed: real PvP kills are broadcast with coordinates, and deaths during forced PvP get a distinct announcement
 - Combat tag: getting hit by a player blocks `/pvp off` for a few seconds, so you can't become immune mid-fight
+- In-game UI: `/pvp menu` opens a clickable PvP menu, `/pvp board` toggles a live scoreboard sidebar, and forced-PvP events fire screen titles
 - `/pvp status` shows your next forced PvP cycle countdown
 - Compatible with Bukkit, Spigot, Paper, and Purpur
 - Fully customizable messages, sounds, and wand with color code support
@@ -44,6 +45,8 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 | `/pvp off` | Disable your PvP status | `pvptoggle.use` |
 | `/pvp toggle` | Flip your PvP status | `pvptoggle.use` |
 | `/pvp status` | Check your current PvP status | `pvptoggle.use` |
+| `/pvp menu` | Open the clickable PvP menu (GUI) | `pvptoggle.use` |
+| `/pvp board` | Toggle the scoreboard sidebar | `pvptoggle.use` |
 
 ### Admin Commands
 
@@ -144,6 +147,9 @@ The plugin configuration is located at `plugins/SSoggyPvP-Manager/config.yml`.
 | `check-for-updates` | Check GitHub releases for updates on startup | `true` |
 | `kill-feed.enabled` | Broadcast PvP kill feed with coordinates | `true` |
 | `combat-tag.seconds` | Block `/pvp off` for this long after being hit by a player (0 = off) | `10` |
+| `gui.enabled` | Enable the `/pvp menu` GUI | `true` |
+| `titles.enabled` | Big screen titles on forced-PvP events | `true` |
+| `scoreboard.enabled` | Default scoreboard sidebar state for new players | `true` |
 | `playtime.solo-accumulate` | Accumulate playtime when player is online alone | `true` |
 | `playtime.solo-forced` | Decrease debt when player is online alone | `false` |
 | `playtime.announce-debt` | Chat message when debt starts/extends | `true` |

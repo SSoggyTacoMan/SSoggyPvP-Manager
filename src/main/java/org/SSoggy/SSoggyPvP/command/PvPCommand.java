@@ -10,12 +10,13 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
+import org.SSoggy.SSoggyPvP.gui.PvPMenu;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
 import org.SSoggy.SSoggyPvP.util.SoundUtil;
 
-// /pvp on|off|toggle|status
+// /pvp on|off|toggle|status|menu|board
 public class PvPCommand implements TabExecutor {
 
     private final PvPTogglePlugin plugin;
@@ -41,16 +42,39 @@ public class PvPCommand implements TabExecutor {
             case "off"    -> toggleOff(player);
             case "toggle" -> toggle(player);
             case "status" -> showStatus(player);
+            case "menu", "gui" -> openMenu(player);
+            case "board"  -> toggleBoard(player);
             default       -> sendUsage(player, label);
         }
         return true;
     }
 
     private void sendUsage(Player player, String label) {
-        MessageUtil.send(player, "&cUsage: /" + label + " <on|off|toggle|status>");
+        MessageUtil.send(player, "&cUsage: /" + label + " <on|off|toggle|status|menu|board>");
     }
 
-    private void toggle(Player player) {
+    private void openMenu(Player player) {
+        if (!plugin.getConfig().getBoolean("gui.enabled", true)) {
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.gui-disabled",
+                    "&cThe PvP menu is disabled on this server."));
+            return;
+        }
+        SoundUtil.playConfigured(player, plugin.getConfig(), "gui-click");
+        PvPMenu.open(plugin, player);
+    }
+
+    private void toggleBoard(Player player) {
+        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
+        boolean enabled = !data.isScoreboardEnabled();
+        data.setScoreboardEnabled(enabled);
+        plugin.getScoreboardManager().updatePlayer(player);
+        MessageUtil.send(player, enabled
+                ? "&aScoreboard sidebar enabled."
+                : "&cScoreboard sidebar disabled.");
+        SoundUtil.playConfigured(player, plugin.getConfig(), "gui-click");
+    }
+
+    public void toggle(Player player) {
         if (plugin.getPvPManager().getPlayerData(player.getUniqueId()).isPvpEnabled()) {
             toggleOff(player);
         } else {
@@ -143,12 +167,14 @@ public class PvPCommand implements TabExecutor {
         }
 
         MessageUtil.send(player, "&7Total playtime: &f" + MessageUtil.formatTime(data.getTotalPlaytimeSeconds()));
+        MessageUtil.send(player, "&7Scoreboard: " + (data.isScoreboardEnabled() ? "&aOn" : "&cOff")
+                + " &7(menu: " + (plugin.getConfig().getBoolean("gui.enabled", true) ? "&a/pvp menu" : "&cdisabled") + "&7)");
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return Stream.of("on", "off", "toggle", "status")
+            return Stream.of("on", "off", "toggle", "status", "menu", "board")
                     .filter(s -> s.startsWith(args[0].toLowerCase()))
                     .toList();
         }

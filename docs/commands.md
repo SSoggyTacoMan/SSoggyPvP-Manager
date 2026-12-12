@@ -56,6 +56,26 @@ Show whether your effective PvP state is enabled, whether you are forced, your p
 /pvp status
 ```
 
+### `/pvp menu` (alias `/pvp gui`)
+
+Open a clickable in-game menu with a live PvP toggle button, your status, and zone indicator. The menu refreshes itself while open. Disable with `gui.enabled: false`.
+
+**Permission:** `pvptoggle.use`
+
+```bash
+/pvp menu
+```
+
+### `/pvp board`
+
+Toggle the scoreboard sidebar, which shows your live PvP state, forced status, debt countdown, next forced cycle, and playtime. Your choice is remembered across sessions.
+
+**Permission:** `pvptoggle.use`
+
+```bash
+/pvp board
+```
+
 ## Admin Commands
 
 All admin commands require `pvptoggle.admin`.

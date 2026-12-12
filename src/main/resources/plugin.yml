@@ -9,7 +9,7 @@ website: https://github.com/SSoggyTacoMan/SSoggyPvP-Manager
 commands:
   pvp:
     description: Toggle your PvP status
-    usage: /pvp <on|off|toggle|status>
+    usage: /pvp <on|off|toggle|status|menu|board>
     permission: pvptoggle.use
     permission-message: "&4&l✘ &cYou don't have permission to do that!"
   pvpadmin:
