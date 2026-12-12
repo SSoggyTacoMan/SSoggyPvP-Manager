@@ -37,11 +37,6 @@ public class CombatListener implements Listener {
         if (attacker == null) return;
         if (attacker.equals(victim)) return;
 
-        // any player-vs-player attack tags both players as in combat,
-        // so neither can toggle PvP off mid-fight
-        plugin.getPvPManager().tagCombat(attacker);
-        plugin.getPvPManager().tagCombat(victim);
-
         if (debugEnabled) {
             plugin.getLogger().log(java.util.logging.Level.INFO, "[DEBUG] Combat: {0} -> {1} | damager type: {2}",
                     new Object[]{attacker.getName(), victim.getName(), event.getDamager().getType()});
@@ -68,7 +63,13 @@ public class CombatListener implements Listener {
                     ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-blocked-victim",
                             "&c&l\u2718 &cThat player has PvP disabled!"));
             event.setCancelled(true);
+            return;
         }
+
+        // the hit lands: tag both players as in combat so neither can
+        // toggle PvP off mid-fight (cancelled attacks must not tag anyone)
+        plugin.getPvPManager().tagCombat(attacker);
+        plugin.getPvPManager().tagCombat(victim);
     }
 
     private Player resolvePlayerAttacker(Entity damager) {
