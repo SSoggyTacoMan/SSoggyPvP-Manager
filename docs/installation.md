@@ -27,7 +27,7 @@ cd SSoggyPvP-Manager
 mvn clean package
 ```
 
-The jar will be produced in `target/`, typically as `SSoggyPvP-Manager-1.0.0.jar`.
+The jar will be produced in `target/`, typically as `SSoggyPvP-Manager-<version>.jar`.
 
 ## Install on Your Server
 
