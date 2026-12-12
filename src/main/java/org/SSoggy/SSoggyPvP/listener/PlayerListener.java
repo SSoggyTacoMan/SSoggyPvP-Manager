@@ -8,6 +8,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
+import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
 
 public class PlayerListener implements Listener {
@@ -26,9 +27,10 @@ public class PlayerListener implements Listener {
         if (data.getPvpDebtSeconds() > 0 && !event.getPlayer().hasPermission("pvptoggle.bypass")) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (event.getPlayer().isOnline()) {
-                    MessageUtil.send(event.getPlayer(),
-                            "&c&l⚔ You have forced PvP time remaining: &f"
-                                    + MessageUtil.formatTime(data.getPvpDebtSeconds()));
+                    String msg = ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-join-reminder",
+                            "&c&l⚔ You have forced PvP time remaining: &f%time%")
+                            .replace("%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
+                    MessageUtil.send(event.getPlayer(), msg);
                 }
             }, 40L); // 2 seconds after join
         }
@@ -41,5 +43,7 @@ public class PlayerListener implements Listener {
         // note: if the server shuts down right after quit, this deferred save may not complete.
         // onDisable() still performs an immediate sync save for shutdown cases.
         plugin.getPvPManager().requestSave();
+        // drop runtime per-player state (boss bar, reminder timers)
+        plugin.getPlaytimeManager().handleQuit(event.getPlayer().getUniqueId());
     }
 }

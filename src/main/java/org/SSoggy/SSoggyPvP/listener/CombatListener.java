@@ -10,6 +10,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
+import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
 
 public class CombatListener implements Listener {
@@ -49,7 +50,7 @@ public class CombatListener implements Listener {
 
         if (!attackerPvP) {
             MessageUtil.send(attacker,
-                    plugin.getConfig().getString("messages.pvp-blocked-attacker",
+                    ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-blocked-attacker",
                             "&c&l\u2718 &cYour PvP is off! &7Use &a/pvp on &7to fight."));
             event.setCancelled(true);
             return;
@@ -57,7 +58,7 @@ public class CombatListener implements Listener {
 
         if (!victimPvP) {
             MessageUtil.send(attacker,
-                    plugin.getConfig().getString("messages.pvp-blocked-victim",
+                    ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-blocked-victim",
                             "&c&l\u2718 &cThat player has PvP disabled!"));
             event.setCancelled(true);
         }

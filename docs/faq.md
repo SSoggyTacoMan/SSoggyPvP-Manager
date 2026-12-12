@@ -29,11 +29,13 @@ You must select two corners in the same world first.
 
 ## How do I test the playtime system quickly?
 
-Use the simulation command:
+Grant yourself forced PvP debt directly (no waiting for a full cycle):
 
 ```bash
-/pvpadmin simtime 3600
+/pvpadmin player YourName setdebt 20m
 ```
+
+Then check the result with `/pvp status`. Clear it again with `setdebt 0`.
 
 ## Where is player data stored?
 

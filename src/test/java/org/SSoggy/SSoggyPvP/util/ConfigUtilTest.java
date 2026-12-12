@@ -48,4 +48,28 @@ class ConfigUtilTest {
 
         assertEquals(Material.STICK, material);
     }
+
+    @Test
+    void testGetMessage_ReturnsConfiguredValue() {
+        FileConfiguration config = mock(FileConfiguration.class);
+        when(config.getString("messages.pvp-enabled", "default")).thenReturn("custom");
+
+        assertEquals("custom", ConfigUtil.getMessage(config, "messages.pvp-enabled", "default"));
+    }
+
+    @Test
+    void testGetMessage_FallsBackWhenKeyMissing() {
+        FileConfiguration config = mock(FileConfiguration.class);
+        when(config.getString("messages.unknown", "default")).thenReturn("default");
+
+        assertEquals("default", ConfigUtil.getMessage(config, "messages.unknown", "default"));
+    }
+
+    @Test
+    void testGetMessage_FallsBackWhenConfigReturnsNull() {
+        // mocked configs return null for unstubbed keys - the default must still win
+        FileConfiguration config = mock(FileConfiguration.class);
+
+        assertEquals("default", ConfigUtil.getMessage(config, "messages.anything", "default"));
+    }
 }

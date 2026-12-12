@@ -34,8 +34,10 @@ Start with these values in `config.yml`:
 default-pvp-state: false
 
 playtime:
-  hours-per-cycle: 1
-  forced-minutes: 20
+  minutes-per-cycle: 60
+  forced-seconds: 1200
+  solo-accumulate: true
+  solo-forced: false
 
 zone-wand-material: BLAZE_ROD
 save-interval: 5
@@ -62,13 +64,13 @@ Join the server and run:
 
 ### Step 6: Test Playtime Debt
 
-Use the admin simulation command to avoid waiting for a full cycle:
+Grant yourself debt directly to see forced PvP in action without waiting for a full cycle:
 
 ```bash
-/pvpadmin simtime 3600
+/pvpadmin player YourName setdebt 20m
 ```
 
-Then run `/pvp status` to confirm the player enters forced PvP when a cycle threshold is crossed.
+Then run `/pvp status` to confirm forced PvP is active. Clear it with `setdebt 0`.
 
 ## Next Steps
 

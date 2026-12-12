@@ -24,6 +24,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.SSoggy.SSoggyPvP.util.SoundUtil;
 
 public class ZoneListener implements Listener {
 
@@ -31,6 +32,7 @@ public class ZoneListener implements Listener {
     private final Map<UUID, Long> chatExitCooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, Long> actionbarExitCooldowns = new ConcurrentHashMap<>();
     private Material wandMaterial; // cached wand material
+    private String wandDisplayName; // cached wand display name (color-translated)
     private long chatCooldownMillis;
     private long actionbarCooldownMillis;
 
@@ -38,9 +40,11 @@ public class ZoneListener implements Listener {
         this.plugin = plugin;
         loadConfig();
     }
-    
+
     public void loadConfig() {
         this.wandMaterial = ConfigUtil.getWandMaterial(plugin.getConfig());
+        this.wandDisplayName = ChatColor.translateAlternateColorCodes('&',
+                ConfigUtil.getMessage(plugin.getConfig(), "zone-wand-name", "&ePvP Zone Selector"));
         int chatCooldownSeconds = plugin.getConfig().getInt("zone-exit-cooldowns.chat", 3);
         int actionbarCooldownSeconds = plugin.getConfig().getInt("zone-exit-cooldowns.actionbar", 0);
 
@@ -53,7 +57,7 @@ public class ZoneListener implements Listener {
             plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid negative value for ''zone-exit-cooldowns.actionbar'' ({0}); using 0 instead.", actionbarCooldownSeconds);
             actionbarCooldownSeconds = 0;
         }
-        
+
         this.chatCooldownMillis = chatCooldownSeconds * 1000L;
         this.actionbarCooldownMillis = actionbarCooldownSeconds * 1000L;
     }
@@ -75,15 +79,19 @@ public class ZoneListener implements Listener {
         if (action == Action.LEFT_CLICK_BLOCK) {
             event.setCancelled(true);
             plugin.getZoneManager().setPosition(player.getUniqueId(), 0, block.getLocation());
-            MessageUtil.send(player,
-                    "&ePosition 1 &7set to &f("
-                            + block.getX() + ", " + block.getY() + ", " + block.getZ() + ")");
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.wand-pos1",
+                    "&ePosition 1 &7set to &f(%x%, %y%, %z%)")
+                    .replace("%x%", String.valueOf(block.getX()))
+                    .replace("%y%", String.valueOf(block.getY()))
+                    .replace("%z%", String.valueOf(block.getZ())));
         } else if (action == Action.RIGHT_CLICK_BLOCK) {
             event.setCancelled(true);
             plugin.getZoneManager().setPosition(player.getUniqueId(), 1, block.getLocation());
-            MessageUtil.send(player,
-                    "&ePosition 2 &7set to &f("
-                            + block.getX() + ", " + block.getY() + ", " + block.getZ() + ")");
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.wand-pos2",
+                    "&ePosition 2 &7set to &f(%x%, %y%, %z%)")
+                    .replace("%x%", String.valueOf(block.getX()))
+                    .replace("%y%", String.valueOf(block.getY()))
+                    .replace("%z%", String.valueOf(block.getZ())));
         }
     }
 
@@ -105,23 +113,31 @@ public class ZoneListener implements Listener {
         boolean isInZone  = plugin.getZoneManager().isInForcedPvPZone(to);
 
         if (!wasInZone && isInZone) {
-            MessageUtil.send(event.getPlayer(), "&c&l⚔ You entered a forced PvP zone!");
-            MessageUtil.sendActionBar(event.getPlayer(), "&c&l⚔ FORCED PVP ZONE ⚔");
+            Player player = event.getPlayer();
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-enter",
+                    "&c&l⚔ You entered a forced PvP zone!"));
+            MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-enter-actionbar",
+                    "&c&l⚔ FORCED PVP ZONE ⚔"));
+            SoundUtil.playConfigured(player, plugin.getConfig(), "zone-enter");
         } else if (wasInZone && !isInZone) {
             Player player = event.getPlayer();
             UUID playerId = player.getUniqueId();
             long currentTime = System.currentTimeMillis();
-            
+
             if (isCooldownReady(chatExitCooldowns, playerId, chatCooldownMillis, currentTime)) {
-                MessageUtil.send(player, "&a&l✓ You left the forced PvP zone.");
+                MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-exit",
+                        "&a&l✓ You left the forced PvP zone."));
             }
-            
+
             if (isCooldownReady(actionbarExitCooldowns, playerId, actionbarCooldownMillis, currentTime)) {
-                MessageUtil.sendActionBar(player, "&a&l✓ You left the forced PvP zone.");
+                MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-exit-actionbar",
+                        "&a&l✓ You left the forced PvP zone."));
             }
+
+            SoundUtil.playConfigured(player, plugin.getConfig(), "zone-exit");
         }
     }
-    
+
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         // clean up cooldown data when player leaves to prevent memory leak
@@ -135,7 +151,7 @@ public class ZoneListener implements Listener {
         if (cooldownMillis == 0) {
             return true;
         }
-        
+
         // use AtomicBoolean to capture whether cooldown was ready inside the lambda
         // this avoids false positives when lastTime equals currentTime from a previous call
         final AtomicBoolean wasReady = new AtomicBoolean(false);
@@ -146,7 +162,7 @@ public class ZoneListener implements Listener {
             }
             return lastTime; // cooldown not ready - keep old timestamp
         });
-        
+
         return wasReady.get();
     }
 
@@ -156,6 +172,6 @@ public class ZoneListener implements Listener {
         if (!item.hasItemMeta()) return false;
         ItemMeta meta = item.getItemMeta();
         if (meta == null || !meta.hasDisplayName()) return false;
-        return meta.getDisplayName().equals(ChatColor.YELLOW + "PvP Zone Selector");
+        return meta.getDisplayName().equals(wandDisplayName);
     }
 }

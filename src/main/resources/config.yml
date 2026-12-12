@@ -4,6 +4,9 @@
 default-pvp-state: false
 
 # Messages (& color codes work)
+# Placeholders:
+#   %time%  - formatted remaining/total time (e.g. "1h 20m 5s")
+#   %x% %y% %z% - block coordinates (wand position messages)
 messages:
   pvp-enabled: "&a&l⚔ PvP enabled! &7You can now deal and receive player damage."
   pvp-disabled: "&c&l⚔ PvP disabled. &7You are now protected from players."
@@ -16,6 +19,23 @@ messages:
   pvp-already-forced: "&7PvP is already &cforced on &7for you right now."
   no-permission: "&4&l✘ &cYou don't have permission to do that!"
   update-available: "&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)"
+  # Zone wand + zone enter/leave
+  wand-received: "&eYou received the zone selection wand!"
+  wand-pos1: "&ePosition 1 &7set to &f(%x%, %y%, %z%)"
+  wand-pos2: "&ePosition 2 &7set to &f(%x%, %y%, %z%)"
+  zone-enter: "&c&l⚔ You entered a forced PvP zone!"
+  zone-enter-actionbar: "&c&l⚔ FORCED PvP ZONE ⚔"
+  zone-exit: "&a&l✓ You left the forced PvP zone."
+  zone-exit-actionbar: "&a&l✓ You left the forced PvP zone."
+  # Playtime debt
+  debt-join-reminder: "&c&l⚔ You have forced PvP time remaining: &f%time%"
+  debt-started: "&c&l⚔ Forced PvP activated! &7Duration: &f%time%"
+  debt-extended: "&c&l⚔ Forced PvP extended! &7Duration: &f%time%"
+  debt-ended: "&a&l⚔ Your forced PvP period has ended!"
+  debt-ended-actionbar: "&a✓ Forced PvP ended"
+  debt-actionbar: "&c⚔ Forced PvP &7| &f%time% &7remaining"
+  debt-actionbar-paused: "&e⚔ Forced PvP &7(paused — solo) | &f%time% &7remaining"
+  debt-reminder: "&c⚔ Forced PvP remaining: &f%time%"
 
 # Playtime settings
 playtime:
@@ -28,6 +48,11 @@ playtime:
   forced-seconds: 1200
   # Legacy support: How many minutes of forced PvP per cycle (used if forced-seconds is not set)
   forced-minutes: 20
+  # Alternative: seconds of forced PvP debt per minute of playtime (overrides forced-seconds/forced-minutes).
+  # Set to -1 to disable and use forced-seconds/forced-minutes instead. 20 = 20s debt per minute played.
+  debt-ratio-seconds-per-minute: -1
+  # Maximum accumulated forced PvP debt in seconds (0 = unlimited)
+  max-debt-seconds: 0
 
   # Whether playtime should accumulate when a player is online alone
   solo-accumulate: true
@@ -35,8 +60,24 @@ playtime:
   # Whether forced PvP debt should decrease when a player is online alone
   solo-forced: false
 
+  # Send a chat message when forced PvP starts or is extended
+  announce-debt: true
+  # Show a per-second action bar countdown while in debt
+  actionbar-countdown: true
+  # Also send a chat reminder every X seconds while in debt (0 = off)
+  chat-reminder-interval: 0
+
+  # Boss bar countdown shown at the top of the screen while in debt
+  bossbar:
+    enabled: true
+    color: RED        # PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+    style: SOLID      # SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
+    title: "&c&l⚔ Forced PvP &7— &f%time% &7remaining"
+
 # Zone wand material (any valid Bukkit Material name)
 zone-wand-material: BLAZE_ROD
+# Display name of the zone wand (& color codes work)
+zone-wand-name: "&ePvP Zone Selector"
 
 # Zone exit message cooldowns (per player, in seconds)
 # Controls how often players can receive "you left a forced PvP zone" messages.
@@ -46,6 +87,16 @@ zone-exit-cooldowns:
   chat: 3
   # Cooldown for action bar messages sent when leaving a forced PvP zone
   actionbar: 0
+
+# Sounds (any valid Bukkit Sound name, or empty to disable)
+sounds:
+  enabled: true
+  toggle-on: ENTITY_EXPERIENCE_ORB_PICKUP
+  toggle-off: ENTITY_ITEM_PICKUP
+  zone-enter: ENTITY_ENDER_DRAGON_GROWL
+  zone-exit: ENTITY_PLAYER_LEVELUP
+  debt-start: BLOCK_ANVIL_LAND
+  debt-end: ENTITY_PLAYER_LEVELUP
 
 # Auto-save interval (minutes)
 save-interval: 5

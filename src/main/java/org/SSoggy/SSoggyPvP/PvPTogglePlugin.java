@@ -84,10 +84,13 @@ public class PvPTogglePlugin extends JavaPlugin {
     
     public void reloadPluginConfig() {
         reloadConfig();
-        
+
         // reload cached config values in managers and listeners
         if (pvpManager != null)      pvpManager.loadConfigValues();
-        if (playtimeManager != null) playtimeManager.loadConfigValues();
+        if (playtimeManager != null) {
+            playtimeManager.loadConfigValues();
+            playtimeManager.restartTasks(); // pick up a changed save-interval
+        }
         if (zoneManager != null)     zoneManager.loadZones();
         if (combatListener != null)  combatListener.loadConfig();
         if (zoneListener != null)    zoneListener.loadConfig();

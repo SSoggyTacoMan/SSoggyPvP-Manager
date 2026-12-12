@@ -4,11 +4,13 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 
 ## Features
 
-- Player-controlled PvP toggling
-- Administrator-defined forced PvP zones
-- Playtime-based forced PvP system (configurable debt mechanics)
+- Player-controlled PvP toggling (`/pvp on|off|toggle|status`)
+- Administrator-defined forced PvP zones with a selection wand
+- Playtime-based forced PvP system with configurable cycles, debt ratio, and caps
+- Boss bar, action bar, chat reminders, and sounds while forced PvP is active
+- `/pvp status` shows your next forced PvP cycle countdown
 - Compatible with Bukkit, Spigot, Paper, and Purpur
-- Fully customizable messages with color code support
+- Fully customizable messages, sounds, and wand with color code support
 - Persistent data storage with automatic save intervals
 
 ## Requirements
@@ -33,6 +35,7 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 |---------|-------------|------------|
 | `/pvp on` | Enable your PvP status | `pvptoggle.use` |
 | `/pvp off` | Disable your PvP status | `pvptoggle.use` |
+| `/pvp toggle` | Flip your PvP status | `pvptoggle.use` |
 | `/pvp status` | Check your current PvP status | `pvptoggle.use` |
 
 ### Admin Commands
@@ -46,8 +49,7 @@ A comprehensive Minecraft PvP management plugin that provides players with contr
 | `/pvpadmin zone info <name>` | Display zone details | `pvptoggle.admin` |
 | `/pvpadmin player <name> info` | View player PvP information | `pvptoggle.admin` |
 | `/pvpadmin player <name> reset` | Reset player's PvP data | `pvptoggle.admin` |
-| `/pvpadmin player <name> setdebt <seconds>` | Set player's forced PvP debt | `pvptoggle.admin` |
-| `/pvpadmin simtime <seconds>` | Simulate playtime for testing | `pvptoggle.admin` |
+| `/pvpadmin player <name> setdebt <duration>` | Set player's forced PvP debt (`300`, `20m`, `1h30m`) | `pvptoggle.admin` |
 | `/pvpadmin reload` | Reload configuration | `pvptoggle.admin` |
 
 ## Permissions
@@ -68,7 +70,7 @@ Forced PvP zones are areas where players cannot disable PvP, regardless of their
 2. Left-click one corner block of your desired zone
 3. Right-click the opposite corner block
 4. Both blocks must be in the same world
-5. Run `/pvpadmin zone create <name>` to create the zone
+5. Run `/pvpadmin zone create <name>` to create the zone (names: 1-32 letters, digits, `-`, `_`)
 
 ### Managing Zones
 
@@ -84,10 +86,11 @@ The playtime debt system automatically enforces periods of mandatory PvP based o
 
 - Players accumulate playtime as they play on the server (by default, even when online alone; set `solo-accumulate: false` to require 2+ players)
 - After a configured number of minutes (default: 60 minutes via `minutes-per-cycle`), players enter a forced PvP period
-- During forced PvP, players cannot disable PvP
-- Forced PvP lasts for a configured duration (default: 1200 seconds / 20 minutes)
+- During forced PvP, players cannot disable PvP, and they see a boss bar + action bar countdown (plus optional chat reminders and sounds)
+- Forced PvP lasts for a configured duration (default: 1200 seconds / 20 minutes per cycle)
 - By default, debt only counts down when 2 or more players are online; set `solo-forced: true` to also count down while alone
 - Logging out does not reduce debt
+- `/pvp status` shows how long until your next forced PvP cycle
 
 ### Configuration
 
@@ -95,12 +98,22 @@ Configure the playtime system in `config.yml`:
 
 ```yaml
 playtime:
-  minutes-per-cycle: 60     # Minutes of playtime to trigger forced PvP (overrides hours-per-cycle)
-  hours-per-cycle: 1        # Legacy: Hours of playtime to trigger forced PvP
-  forced-seconds: 1200      # Seconds of forced PvP per cycle (overrides forced-minutes)
-  forced-minutes: 20        # Legacy: Minutes of forced PvP per cycle
-  solo-accumulate: true     # Whether playtime should accumulate when a player is online alone
-  solo-forced: false        # Whether forced PvP debt should decrease when a player is online alone
+  minutes-per-cycle: 60              # Minutes of playtime to trigger forced PvP (overrides hours-per-cycle)
+  hours-per-cycle: 1                 # Legacy: Hours of playtime to trigger forced PvP
+  forced-seconds: 1200               # Seconds of forced PvP per cycle (overrides forced-minutes)
+  forced-minutes: 20                 # Legacy: Minutes of forced PvP per cycle
+  debt-ratio-seconds-per-minute: -1 # If >= 0: debt per cycle = minutes-per-cycle * ratio (overrides forced-seconds)
+  max-debt-seconds: 0                # Cap on accumulated debt (0 = unlimited)
+  solo-accumulate: true              # Whether playtime should accumulate when a player is online alone
+  solo-forced: false                 # Whether forced PvP debt should decrease when a player is online alone
+  announce-debt: true                # Chat message when debt starts/extends
+  actionbar-countdown: true          # Per-second action bar countdown while in debt
+  chat-reminder-interval: 0         # Chat reminder every X seconds while in debt (0 = off)
+  bossbar:
+    enabled: true                    # Boss bar countdown while in debt
+    color: RED
+    style: SOLID
+    title: "&c&l⚔ Forced PvP &7— &f%time% &7remaining"
 ```
 
 ## Configuration
@@ -116,9 +129,17 @@ The plugin configuration is located at `plugins/SSoggyPvP-Manager/config.yml`.
 | `playtime.hours-per-cycle` | Hours between forced PvP periods (Legacy) | `1` |
 | `playtime.forced-seconds` | Duration of forced PvP in seconds | `1200` |
 | `playtime.forced-minutes` | Duration of forced PvP in minutes (Legacy) | `20` |
+| `playtime.debt-ratio-seconds-per-minute` | Seconds of debt per playtime minute (-1 = off) | `-1` |
+| `playtime.max-debt-seconds` | Cap on accumulated debt (0 = unlimited) | `0` |
 | `playtime.solo-accumulate` | Accumulate playtime when player is online alone | `true` |
 | `playtime.solo-forced` | Decrease debt when player is online alone | `false` |
+| `playtime.announce-debt` | Chat message when debt starts/extends | `true` |
+| `playtime.actionbar-countdown` | Action bar countdown while in debt | `true` |
+| `playtime.chat-reminder-interval` | Seconds between chat reminders while in debt (0 = off) | `0` |
+| `playtime.bossbar.enabled` | Boss bar countdown while in debt | `true` |
 | `zone-wand-material` | Material for zone selection wand | `BLAZE_ROD` |
+| `zone-wand-name` | Display name of the zone selection wand | `&ePvP Zone Selector` |
+| `sounds.enabled` | Master switch for all plugin sounds | `true` |
 | `save-interval` | Auto-save interval in minutes | `5` |
 | `debug` | Enable debug logging | `false` |
 
@@ -131,6 +152,8 @@ All messages can be customized in the config file. Use `&` color codes for forma
 - `&7` - Gray
 - `&l` - Bold
 - And more (standard Minecraft color codes)
+
+Placeholders: `%time%` (formatted duration, e.g. `1h 20m 5s`), `%x%`/`%y%`/`%z%` (wand coordinates), `%latest%`/`%current%` (update message versions).
 
 ## Data Storage
 

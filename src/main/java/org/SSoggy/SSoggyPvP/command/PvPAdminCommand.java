@@ -18,11 +18,13 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
+import org.SSoggy.SSoggyPvP.manager.ZoneManager;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.SSoggy.SSoggyPvP.model.PvPZone;
 import org.SSoggy.SSoggyPvP.util.CommandUtil;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.SSoggy.SSoggyPvP.util.TimeUtil;
 
 // /pvpadmin wand | zone create/delete/list/info | player <name> info/reset/setdebt | reload
 public class PvPAdminCommand implements TabExecutor {
@@ -40,7 +42,8 @@ public class PvPAdminCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("pvptoggle.admin")) {
-            MessageUtil.send(sender, plugin.getConfig().getString("messages.no-permission", "&4&l✘ &cYou don't have permission to do that!"));
+            MessageUtil.send(sender, ConfigUtil.getMessage(plugin.getConfig(), "messages.no-permission",
+                    "&4&l✘ &cYou don't have permission to do that!"));
             return true;
         }
 
@@ -54,8 +57,7 @@ public class PvPAdminCommand implements TabExecutor {
             case "zone"     -> handleZone(sender, args);
             case SUB_PLAYER -> handlePlayer(sender, args);
             case "reload"   -> handleReload(sender);
-            case "simtime"  -> handleSimtime(sender, args);
-            default         -> { return false; }
+            default         -> sendHelp(sender);
         }
         return true;
     }
@@ -65,11 +67,13 @@ public class PvPAdminCommand implements TabExecutor {
         if (player == null) return;
 
         Material wandMat = ConfigUtil.getWandMaterial(plugin.getConfig());
+        String wandName = ChatColor.translateAlternateColorCodes('&',
+                ConfigUtil.getMessage(plugin.getConfig(), "zone-wand-name", "&ePvP Zone Selector"));
 
         ItemStack wand = new ItemStack(wandMat);
         ItemMeta meta = wand.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(ChatColor.YELLOW + "PvP Zone Selector");
+            meta.setDisplayName(wandName);
             meta.setLore(Arrays.asList(
                     ChatColor.GRAY + "Left click: Set position 1",
                     ChatColor.GRAY + "Right click: Set position 2"
@@ -77,7 +81,8 @@ public class PvPAdminCommand implements TabExecutor {
             wand.setItemMeta(meta);
         }
         player.getInventory().addItem(wand);
-        MessageUtil.send(player, "&eYou received the &6PvP Zone Selector &ewand!");
+        MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.wand-received",
+                "&eYou received the zone selection wand!"));
     }
 
     private void handleZone(CommandSender sender, String[] args) {
@@ -103,6 +108,10 @@ public class PvPAdminCommand implements TabExecutor {
         Player player = CommandUtil.requirePlayer(sender, PLAYERS_ONLY);
         if (player == null) return;
         String name = args[2];
+        if (!ZoneManager.isValidZoneName(name)) {
+            MessageUtil.send(player, "&cInvalid zone name '&f" + name + "&c'. Use 1-32 letters, digits, '-' or '_'.");
+            return;
+        }
         if (plugin.getZoneManager().getZone(name) != null) {
             MessageUtil.send(player, "&cA zone named '&f" + name + "&c' already exists.");
             return;
@@ -133,7 +142,7 @@ public class PvPAdminCommand implements TabExecutor {
             MessageUtil.send(sender, "&7No PvP zones defined.");
             return;
         }
-        MessageUtil.send(sender, "&6&l══════ PvP Zones ══════");
+        MessageUtil.send(sender, "&6&l══════ PvP Zones (" + zones.size() + ") ══════");
         for (PvPZone zone : zones) {
             MessageUtil.send(sender, "&7 • &f" + zone.getName() + " &7(" + zone.getWorldName() + ")");
         }
@@ -149,10 +158,14 @@ public class PvPAdminCommand implements TabExecutor {
             MessageUtil.send(sender, "&cZone '&f" + args[2] + "&c' not found.");
             return;
         }
+        int sizeX = zone.getX2() - zone.getX1() + 1;
+        int sizeY = zone.getY2() - zone.getY1() + 1;
+        int sizeZ = zone.getZ2() - zone.getZ1() + 1;
         MessageUtil.send(sender, "&6&l══════ Zone: " + zone.getName() + " ══════");
         MessageUtil.send(sender, "&7World: &f" + zone.getWorldName());
         MessageUtil.send(sender, "&7Corner 1: &f(" + zone.getX1() + ", " + zone.getY1() + ", " + zone.getZ1() + ")");
         MessageUtil.send(sender, "&7Corner 2: &f(" + zone.getX2() + ", " + zone.getY2() + ", " + zone.getZ2() + ")");
+        MessageUtil.send(sender, "&7Size: &f" + sizeX + " × " + sizeY + " × " + sizeZ + " &7blocks");
     }
 
 
@@ -199,41 +212,22 @@ public class PvPAdminCommand implements TabExecutor {
             }
             case "setdebt" -> {
                 if (args.length < 4) {
-                    MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> setdebt <seconds>");
+                    MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> setdebt <duration>");
+                    MessageUtil.send(sender, "&7Example durations: &f300 &7(seconds), &f20m&7, &f1h30m");
                     return;
                 }
-                try {
-                    long seconds = Long.parseLong(args[3]);
-                    data.setPvpDebtSeconds(seconds);
-                    MessageUtil.send(sender,
-                            "&aPvP debt for '&f" + playerName + "&a' set to &f"
-                                    + MessageUtil.formatTime(data.getPvpDebtSeconds()));
-                } catch (NumberFormatException e) {
-                    MessageUtil.send(sender, "&cInvalid number: &f" + args[3]);
+                long seconds = TimeUtil.parseDuration(args[3]);
+                if (seconds < 0) {
+                    MessageUtil.send(sender, "&cInvalid duration: &f" + args[3]
+                            + " &7(use seconds, e.g. &f300&7, or &fs/m/h/d &7suffixes like &f20m &7or &f1h30m&7)");
+                    return;
                 }
+                data.setPvpDebtSeconds(seconds);
+                MessageUtil.send(sender,
+                        "&aPvP debt for '&f" + playerName + "&a' set to &f"
+                                + MessageUtil.formatTime(data.getPvpDebtSeconds()));
             }
             default -> MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> <info|reset|setdebt>");
-        }
-    }
-
-    // temp test command - adds fake playtime so you don't have to wait an hour
-    private void handleSimtime(CommandSender sender, String[] args) {
-        Player player = CommandUtil.requirePlayer(sender, PLAYERS_ONLY);
-        if (player == null) return;
-        if (args.length < 2) {
-            MessageUtil.send(sender, "&cUsage: /pvpadmin simtime <seconds>");
-            return;
-        }
-        try {
-            long seconds = Long.parseLong(args[1]);
-            PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-            data.setTotalPlaytimeSeconds(data.getTotalPlaytimeSeconds() + seconds);
-            MessageUtil.send(player, "&aAdded &f" + MessageUtil.formatTime(seconds)
-                    + " &ato your playtime. Total: &f"
-                    + MessageUtil.formatTime(data.getTotalPlaytimeSeconds()));
-            MessageUtil.send(player, "&7(Debt will trigger on the next tick if a cycle threshold is crossed)");
-        } catch (NumberFormatException e) {
-            MessageUtil.send(sender, "&cInvalid number: &f" + args[1]);
         }
     }
 
@@ -243,7 +237,7 @@ public class PvPAdminCommand implements TabExecutor {
     }
 
     private void sendHelp(CommandSender sender) {
-        MessageUtil.send(sender, "&6&l══════ PvPToggle Admin ══════");
+        MessageUtil.send(sender, "&6&l══════ SSoggyPvP Admin ══════");
         MessageUtil.send(sender, "&e/pvpadmin wand &7— get zone selection wand");
         MessageUtil.send(sender, "&e/pvpadmin zone create <name> &7— create a zone");
         MessageUtil.send(sender, "&e/pvpadmin zone delete <name> &7— delete a zone");
@@ -251,9 +245,8 @@ public class PvPAdminCommand implements TabExecutor {
         MessageUtil.send(sender, "&e/pvpadmin zone info <name> &7— zone details");
         MessageUtil.send(sender, "&e/pvpadmin player <name> info &7— player info");
         MessageUtil.send(sender, "&e/pvpadmin player <name> reset &7— reset player data");
-        MessageUtil.send(sender, "&e/pvpadmin player <name> setdebt <sec> &7— set PvP debt");
+        MessageUtil.send(sender, "&e/pvpadmin player <name> setdebt <duration> &7— set PvP debt (e.g. 300, 20m, 1h)");
         MessageUtil.send(sender, "&e/pvpadmin reload &7— reload config");
-        MessageUtil.send(sender, "&e/pvpadmin simtime <seconds> &7— add fake playtime (testing)");
     }
 
     @Override
@@ -261,7 +254,7 @@ public class PvPAdminCommand implements TabExecutor {
         List<String> completions = new ArrayList<>();
 
         switch (args.length) {
-            case 1 -> completions.addAll(Arrays.asList("wand", "zone", SUB_PLAYER, "reload", "simtime"));
+            case 1 -> completions.addAll(Arrays.asList("wand", "zone", SUB_PLAYER, "reload"));
             case 2 -> {
                 if (args[0].equalsIgnoreCase("zone")) {
                     completions.addAll(Arrays.asList("create", SUB_DELETE, "list", "info"));
@@ -275,6 +268,11 @@ public class PvPAdminCommand implements TabExecutor {
                     completions.addAll(plugin.getZoneManager().getZoneNames());
                 } else if (args[0].equalsIgnoreCase(SUB_PLAYER)) {
                     completions.addAll(Arrays.asList("info", "reset", "setdebt"));
+                }
+            }
+            case 4 -> {
+                if (args[0].equalsIgnoreCase(SUB_PLAYER) && args[2].equalsIgnoreCase("setdebt")) {
+                    completions.addAll(Arrays.asList("0", "300", "600", "1200", "20m", "1h", "1h30m"));
                 }
             }
         }

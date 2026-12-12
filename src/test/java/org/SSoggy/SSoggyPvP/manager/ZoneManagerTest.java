@@ -95,6 +95,47 @@ class ZoneManagerTest {
     }
 
     @Test
+    void testCreateZone_InvalidNameRejected() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+
+        UUID playerId = UUID.randomUUID();
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 20, 20, 20));
+
+        // dots would corrupt the zones.yml path structure
+        assertFalse(zoneManager.createZone("evil.name", playerId));
+        assertFalse(zoneManager.createZone("../escape", playerId));
+        assertFalse(zoneManager.createZone("", playerId));
+        assertFalse(zoneManager.createZone("has space", playerId));
+        assertNull(zoneManager.getZone("evil.name"));
+    }
+
+    @Test
+    void testIsValidZoneName() {
+        assertTrue(ZoneManager.isValidZoneName("arena"));
+        assertTrue(ZoneManager.isValidZoneName("PvP-Zone_01"));
+        assertFalse(ZoneManager.isValidZoneName(null));
+        assertFalse(ZoneManager.isValidZoneName(""));
+        assertFalse(ZoneManager.isValidZoneName("a.b"));
+        assertFalse(ZoneManager.isValidZoneName("a/b"));
+        assertFalse(ZoneManager.isValidZoneName("way_too_long_zone_name_over_32_chars"));
+    }
+
+    @Test
+    void testCreateZone_ClearsSelection() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+
+        UUID playerId = UUID.randomUUID();
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 20, 20, 20));
+
+        assertTrue(zoneManager.createZone("testZone", playerId));
+        assertNull(zoneManager.getSelection(playerId)); // selection consumed by create
+    }
+
+    @Test
     void testIsInForcedPvPZone_DifferentWorld() {
         World world1 = mock(World.class, "world1");
         when(world1.getName()).thenReturn("world");
