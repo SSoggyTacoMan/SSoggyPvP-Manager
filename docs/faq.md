@@ -14,7 +14,7 @@ The plugin is configured for Minecraft 1.20+.
 
 ## Can players disable PvP anywhere?
 
-No. Forced PvP zones and active playtime debt override the player's manual toggle.
+No. Forced PvP zones and active playtime debt override the player's manual toggle. There is also a combat tag: after being hit by another player, `/pvp off` is blocked for `combat-tag.seconds` (default 10), so nobody can become immune mid-fight.
 
 ## How do I create a PvP zone?
 

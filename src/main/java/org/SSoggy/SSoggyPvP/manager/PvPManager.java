@@ -23,6 +23,10 @@ public class PvPManager {
     private final Map<UUID, PlayerData> playerDataMap = new ConcurrentHashMap<>();
     private volatile boolean debugEnabled;
 
+    // combat tag: players recently hit by another player can't toggle PvP off
+    private final Map<UUID, Long> combatTagUntil = new ConcurrentHashMap<>();
+    private volatile long combatTagMillis; // 0 = disabled
+
     // sync writes to the player data file
     private final Object saveLock = new Object();
 
@@ -36,6 +40,39 @@ public class PvPManager {
 
     public void loadConfigValues() {
         this.debugEnabled = plugin.getConfig().getBoolean("debug", false);
+        this.combatTagMillis = Math.max(0, plugin.getConfig().getLong("combat-tag.seconds", 10)) * 1000L;
+    }
+
+    /** Tags a player as in combat for the configured duration. */
+    public void tagCombat(Player player) {
+        if (combatTagMillis > 0) {
+            tagCombatUntil(player.getUniqueId(), System.currentTimeMillis() + combatTagMillis);
+        }
+    }
+
+    void tagCombatUntil(UUID playerUuid, long untilMillis) {
+        combatTagUntil.put(playerUuid, untilMillis);
+    }
+
+    public boolean isInCombat(Player player) {
+        Long until = combatTagUntil.get(player.getUniqueId());
+        if (until == null) return false;
+        if (until <= System.currentTimeMillis()) {
+            combatTagUntil.remove(player.getUniqueId(), until);
+            return false;
+        }
+        return true;
+    }
+
+    /** Seconds of combat tag remaining, 0 when not in combat. */
+    public long getCombatRemainingSeconds(Player player) {
+        Long until = combatTagUntil.get(player.getUniqueId());
+        if (until == null) return 0;
+        return Math.max(0, (until - System.currentTimeMillis()) / 1000);
+    }
+
+    public void clearCombatTag(UUID playerUuid) {
+        combatTagUntil.remove(playerUuid);
     }
 
     // grab or make player data

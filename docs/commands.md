@@ -28,7 +28,7 @@ Enable your manual PvP toggle.
 
 ### `/pvp off`
 
-Disable your manual PvP toggle, unless PvP is currently forced by a zone or playtime debt.
+Disable your manual PvP toggle. Blocked while PvP is forced by a zone or playtime debt, and for `combat-tag.seconds` after you were hit by another player.
 
 **Permission:** `pvptoggle.use`
 

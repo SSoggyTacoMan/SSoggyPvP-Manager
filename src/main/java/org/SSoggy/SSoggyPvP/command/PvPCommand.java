@@ -97,6 +97,13 @@ public class PvPCommand implements TabExecutor {
                     "&7Your PvP is already &cdisabled&7."));
             return;
         }
+        // combat tag: can't disable PvP right after being in a fight
+        if (plugin.getPvPManager().isInCombat(player)) {
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.in-combat",
+                    "&c&l⚔ &cYou are in combat! You can't disable PvP for &f%time%&c.")
+                    .replace("%time%", MessageUtil.formatTime(plugin.getPvPManager().getCombatRemainingSeconds(player))));
+            return;
+        }
         data.setPvpEnabled(false);
         MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-disabled",
                 "&c⚔ PvP has been disabled."));
@@ -120,7 +127,12 @@ public class PvPCommand implements TabExecutor {
             if (data.getPvpDebtSeconds() > 0) {
                 MessageUtil.send(player, "&7  Playtime debt: &f" + MessageUtil.formatTime(data.getPvpDebtSeconds()));
             }
-        } else if (!player.hasPermission("pvptoggle.bypass")) {
+        }
+
+        if (plugin.getPvPManager().isInCombat(player)) {
+            MessageUtil.send(player, "&7In combat: &cYes &7(" + MessageUtil.formatTime(
+                    plugin.getPvPManager().getCombatRemainingSeconds(player)) + " left)");
+        } else if (!forced && !player.hasPermission("pvptoggle.bypass")) {
             // show how long until the next playtime cycle forces PvP
             long cycle = plugin.getPlaytimeManager().getCycleSeconds();
             if (cycle > 0) {

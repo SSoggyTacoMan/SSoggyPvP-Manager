@@ -143,6 +143,9 @@ class CombatListenerTest {
         listener.onEntityDamageByEntity(event);
 
         verify(event, never()).setCancelled(anyBoolean());
+        // both players get combat-tagged on any player-vs-player attack
+        verify(pvpManager).tagCombat(attacker);
+        verify(pvpManager).tagCombat(victim);
     }
 
     @Test

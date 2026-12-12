@@ -188,6 +188,18 @@ zone-preview:
 
 Admins holding the wand see a live particle outline of their current two-corner selection. `particle` accepts any Bukkit particle name; `max-points-per-edge` (1-50) caps the particle count per cuboid edge.
 
+## Combat Tag
+
+```yaml
+combat-tag:
+  seconds: 10
+
+messages:
+  in-combat: "&c&l⚔ &cYou are in combat! You can't disable PvP for &f%time%&c."
+```
+
+Any player-vs-player attack tags both players: `/pvp off` is blocked while the tag lasts (`%time%` shows the remaining time). Set `seconds: 0` to disable. `/pvp status` shows your combat state.
+
 ## Kill Feed
 
 ```yaml
