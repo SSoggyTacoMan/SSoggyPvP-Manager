@@ -41,6 +41,8 @@ public class PvPManager {
     public void loadConfigValues() {
         this.debugEnabled = plugin.getConfig().getBoolean("debug", false);
         this.combatTagMillis = Math.max(0, plugin.getConfig().getLong("combat-tag.seconds", 10)) * 1000L;
+        // disabling the tag on reload must not leave existing tags blocking /pvp off
+        if (combatTagMillis == 0) combatTagUntil.clear();
     }
 
     /** Tags a player as in combat for the configured duration. */
@@ -68,7 +70,10 @@ public class PvPManager {
     public long getCombatRemainingSeconds(Player player) {
         Long until = combatTagUntil.get(player.getUniqueId());
         if (until == null) return 0;
-        return Math.max(0, (until - System.currentTimeMillis()) / 1000);
+        long remainingMillis = until - System.currentTimeMillis();
+        if (remainingMillis <= 0) return 0;
+        // round up so a partial second still reads as 1s, never 0s while in combat
+        return (remainingMillis + 999) / 1000;
     }
 
     public void clearCombatTag(UUID playerUuid) {

@@ -100,6 +100,18 @@ class DeathListenerTest {
     }
 
     @Test
+    void testForcedFallDeathWithoutKillerStillAnnounced() {
+        when(victim.getKiller()).thenReturn(null);
+        when(pvpManager.isForcedPvP(victim)).thenReturn(true);
+        when(zoneManager.isInForcedPvPZone(victim.getLocation())).thenReturn(true);
+
+        listener.onPlayerDeath(event);
+
+        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("forced PvP")));
+        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("slain")), never());
+    }
+
+    @Test
     void testNonPvpKillNoBroadcast() {
         when(pvpManager.isEffectivePvPEnabled(killer)).thenReturn(false);
 

@@ -3,6 +3,7 @@ package org.SSoggy.SSoggyPvP.manager;
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -99,5 +100,38 @@ class PvPManagerTest {
         pvpManager.tagCombatUntil(id, System.currentTimeMillis() + 60_000);
         pvpManager.clearCombatTag(id);
         assertFalse(pvpManager.isInCombat(player));
+    }
+
+    @Test
+    void testDisablingCombatTagOnReloadClearsExistingTags() {
+        FileConfiguration config = plugin.getConfig();
+        when(config.getLong("combat-tag.seconds", 10)).thenReturn(10L);
+        pvpManager.loadConfigValues();
+
+        UUID id = UUID.randomUUID();
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(id);
+        pvpManager.tagCombat(player);
+        assertTrue(pvpManager.isInCombat(player));
+
+        when(config.getLong("combat-tag.seconds", 10)).thenReturn(0L);
+        pvpManager.loadConfigValues();
+
+        assertFalse(pvpManager.isInCombat(player));
+        assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
+    }
+
+    @Test
+    void testCombatRemainingRoundsUpPartialSeconds() {
+        UUID id = UUID.randomUUID();
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(id);
+
+        pvpManager.tagCombatUntil(id, System.currentTimeMillis() + 500);
+        assertTrue(pvpManager.isInCombat(player));
+        assertEquals(1, pvpManager.getCombatRemainingSeconds(player));
+
+        pvpManager.tagCombatUntil(id, System.currentTimeMillis() - 1);
+        assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
     }
 }
