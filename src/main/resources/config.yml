@@ -14,6 +14,10 @@
 #  └─────────────────────────────────────────────────────────────────────┘
 # ═══════════════════════════════════════════════════════════════════════════
 
+# Config schema version. Incremented when legacy settings are auto-migrated.
+# Do not edit manually unless you know what you are doing.
+config-version: 2
+
 # Check for plugin updates on startup (GitHub releases)
 check-for-updates: true
 
@@ -103,16 +107,12 @@ scoreboard:
 
 # Playtime settings
 playtime:
-  # Minutes of playtime to trigger forced PvP (overrides hours-per-cycle)
+  # Minutes of playtime to trigger forced PvP
   minutes-per-cycle: 60
-  # Legacy support: How many hours of playtime trigger a forced PvP period (used if minutes-per-cycle is not set)
-  hours-per-cycle: 1
 
-  # Seconds of forced PvP per cycle (overrides forced-minutes)
+  # Seconds of forced PvP per cycle
   forced-seconds: 1200
-  # Legacy support: How many minutes of forced PvP per cycle (used if forced-seconds is not set)
-  forced-minutes: 20
-  # Alternative: seconds of forced PvP debt per minute of playtime (overrides forced-seconds/forced-minutes).
+  # Alternative: seconds of forced PvP debt per minute of playtime (overrides forced-seconds).
   # Set to -1 to disable and use forced-seconds/forced-minutes instead. 20 = 20s debt per minute played.
   debt-ratio-seconds-per-minute: -1
   # Maximum accumulated forced PvP debt in seconds (0 = unlimited)

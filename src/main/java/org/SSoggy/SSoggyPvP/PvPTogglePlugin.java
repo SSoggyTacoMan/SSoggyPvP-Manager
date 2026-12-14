@@ -7,6 +7,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import org.SSoggy.SSoggyPvP.command.PvPAdminCommand;
 import org.SSoggy.SSoggyPvP.command.PvPCommand;
+import org.SSoggy.SSoggyPvP.config.ConfigMigrator;
 import org.SSoggy.SSoggyPvP.listener.CombatListener;
 import org.SSoggy.SSoggyPvP.listener.DeathListener;
 import org.SSoggy.SSoggyPvP.listener.MenuListener;
@@ -45,6 +46,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         getServer().getConsoleSender().sendMessage("");
 
         saveDefaultConfig();
+        ConfigMigrator.migrate(getDataFolder(), "config.yml", getLogger());
 
         pvpManager      = new PvPManager(this);
         zoneManager     = new ZoneManager(this);
@@ -103,6 +105,8 @@ public class PvPTogglePlugin extends JavaPlugin {
     }
     
     public void reloadPluginConfig() {
+        // if an admin dropped an old config back in place, migrate it before reloading
+        ConfigMigrator.migrate(getDataFolder(), "config.yml", getLogger());
         reloadConfig();
 
         // reload cached config values in managers and listeners

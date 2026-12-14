@@ -1,0 +1,54 @@
+# SSoggyPvP-Manager config
+
+# Default PvP state for new players (true = PvP on by default)
+default-pvp-state: false
+
+# Messages (& color codes work)
+messages:
+  pvp-enabled: "&a&l⚔ PvP enabled! &7You can now deal and receive player damage."
+  pvp-disabled: "&c&l⚔ PvP disabled. &7You are now protected from players."
+  pvp-blocked-attacker: "&c&l✘ &cYour PvP is off! &7Use &a/pvp on &7to fight."
+  pvp-blocked-victim: "&c&l✘ &cThat player has PvP disabled!"
+  pvp-forced-zone: "&4&l⚠ &cYou're in a &4forced PvP zone&c! You can't disable PvP here."
+  pvp-forced-playtime: "&4&l⚠ &cForced PvP active! &f%time% &cremaining."
+  pvp-already-on: "&7Your PvP is already &aenabled&7."
+  pvp-already-off: "&7Your PvP is already &cdisabled&7."
+  pvp-already-forced: "&7PvP is already &cforced on &7for you right now."
+  no-permission: "&4&l✘ &cYou don't have permission to do that!"
+  update-available: "&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)"
+
+# Playtime settings
+playtime:
+  # Minutes of playtime to trigger forced PvP (overrides hours-per-cycle)
+  minutes-per-cycle: 60
+  # Legacy support: How many hours of playtime trigger a forced PvP period (used if minutes-per-cycle is not set)
+  hours-per-cycle: 1
+
+  # Seconds of forced PvP per cycle (overrides forced-minutes)
+  forced-seconds: 1200
+  # Legacy support: How many minutes of forced PvP per cycle (used if forced-seconds is not set)
+  forced-minutes: 20
+
+  # Whether playtime should accumulate when a player is online alone
+  solo-accumulate: true
+
+  # Whether forced PvP debt should decrease when a player is online alone
+  solo-forced: false
+
+# Zone wand material (any valid Bukkit Material name)
+zone-wand-material: BLAZE_ROD
+
+# Zone exit message cooldowns (per player, in seconds)
+# Controls how often players can receive "you left a forced PvP zone" messages.
+# Set to 0 to send message every time (no cooldown).
+zone-exit-cooldowns:
+  # Cooldown for chat messages sent when leaving a forced PvP zone
+  chat: 3
+  # Cooldown for action bar messages sent when leaving a forced PvP zone
+  actionbar: 0
+
+# Auto-save interval (minutes)
+save-interval: 5
+
+# Print debug info to console (disable after testing)
+debug: false
