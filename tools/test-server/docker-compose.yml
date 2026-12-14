@@ -1,0 +1,33 @@
+services:
+  minecraft:
+    image: itzg/minecraft-server:java17
+    container_name: ssoggypvp-test-server
+    tty: true
+    stdin_open: true
+    restart: "no"
+    ports:
+      - "25565:25565"
+      - "25575:25575"
+    environment:
+      EULA: "TRUE"
+      TYPE: "PAPER"
+      VERSION: "1.20.4"
+      MEMORY: "2G"
+      ONLINE_MODE: "FALSE"
+      ENABLE_RCON: "TRUE"
+      RCON_PASSWORD: "testrcon"
+      RCON_PORT: "25575"
+      LEVEL: "testworld"
+      SEED: "12345"
+      MODE: "survival"
+      DIFFICULTY: "normal"
+      SPAWN_PROTECTION: "0"
+      VIEW_DISTANCE: "6"
+      SIMULATION_DISTANCE: "6"
+    volumes:
+      # disposable test world/server data; ignored by git (no real server data)
+      - ./data:/data
+      # built plugin jar from the repository root (run mvn -B verify first)
+      - ../../target/SSoggyPvP-Manager-2.3.0.jar:/data/plugins/SSoggyPvP-Manager-2.3.0.jar:ro
+      # test config with short cycles; version 2 so no migration backup is needed
+      - ./config.yml:/data/plugins/SSoggyPvP-Manager/config.yml:ro

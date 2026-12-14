@@ -1,0 +1,120 @@
+# Test-server config for the manual harness. Do not use on a production server.
+config-version: 2
+
+check-for-updates: false
+default-pvp-state: false
+
+messages:
+  pvp-enabled: "&a&lPvP enabled!"
+  pvp-disabled: "&c&lPvP disabled."
+  pvp-blocked-attacker: "&cYour PvP is off!"
+  pvp-blocked-victim: "&cThat player has PvP disabled!"
+  pvp-forced-zone: "&cForced PvP zone!"
+  pvp-forced-playtime: "&cForced PvP active! %time% remaining."
+  pvp-already-on: "&7PvP already enabled."
+  pvp-already-off: "&7PvP already disabled."
+  pvp-already-forced: "&7PvP already forced."
+  in-combat: "&cIn combat for %time%!"
+  no-permission: "&cNo permission."
+  update-available: "&eUpdate available: %latest% (current %current%)"
+  wand-received: "&eWand received!"
+  wand-pos1: "&ePos1 (%x%, %y%, %z%)"
+  wand-pos2: "&ePos2 (%x%, %y%, %z%)"
+  zone-enter: "&cEntered forced zone!"
+  zone-enter-actionbar: "&cFORCED PvP ZONE"
+  zone-exit: "&aLeft forced zone."
+  zone-exit-actionbar: "&aLeft forced zone."
+  debt-join-reminder: "&cForced PvP remaining: %time%"
+  debt-started: "&cForced PvP activated: %time%"
+  debt-extended: "&cForced PvP extended: %time%"
+  debt-ended: "&aForced PvP ended."
+  debt-ended-actionbar: "&aForced PvP ended"
+  debt-actionbar: "&cForced PvP: %time%"
+  debt-actionbar-paused: "&eForced PvP paused (solo): %time%"
+  debt-reminder: "&cForced PvP remaining: %time%"
+  kill-feed: "&c%killer% slain %victim% at %world% %x%, %y%, %z%"
+  forced-death: "&4%victim% died in forced PvP (%reason%)"
+
+kill-feed:
+  enabled: true
+combat-tag:
+  seconds: 10
+
+gui:
+  enabled: true
+  title: "&6SSoggyPvP Test"
+  toggle-on: "&aPvP: ON"
+  toggle-off: "&cPvP: OFF"
+  forced-lore: "&cFORCED: %reason%"
+  click-to-toggle: "&7Click to toggle"
+  info-name: "&eStatus"
+  close-name: "&cClose"
+  in-zone-name: "&eInside zone"
+  not-in-zone-name: "&7Not in zone"
+
+titles:
+  enabled: true
+  fade-in: 10
+  stay: 40
+  fade-out: 10
+  zone-enter:
+    title: "&cFORCED ZONE"
+    subtitle: "&7You cannot disable PvP here"
+  debt-start:
+    title: "&cFORCED PvP"
+    subtitle: "%time% remaining"
+  debt-end:
+    title: "&aFORCED PvP ENDED"
+    subtitle: "&7You can toggle freely"
+
+scoreboard:
+  enabled: true
+  title: "&6SSoggyPvP Test"
+
+playtime:
+  minutes-per-cycle: 1
+  forced-seconds: 20
+  debt-ratio-seconds-per-minute: -1
+  max-debt-seconds: 120
+  new-player-grace-minutes: 0
+  solo-accumulate: true
+  solo-forced: false
+  announce-debt: true
+  actionbar-countdown: true
+  chat-reminder-interval: 5
+  bossbar:
+    enabled: true
+    color: RED
+    style: SOLID
+    title: "&cForced PvP %time% remaining"
+
+zone-wand-material: BLAZE_ROD
+zone-wand-name: "&ePvP Zone Selector"
+
+zone-bossbar:
+  enabled: true
+  color: RED
+  style: SOLID
+  title: "&cFORCED PvP ZONE"
+
+zone-preview:
+  enabled: true
+  particle: FLAME
+  max-points-per-edge: 20
+
+zone-exit-cooldowns:
+  chat: 1
+  actionbar: 0
+
+sounds:
+  enabled: true
+  toggle-on: ENTITY_EXPERIENCE_ORB_PICKUP
+  toggle-off: ENTITY_ITEM_PICKUP
+  zone-enter: ENTITY_ENDER_DRAGON_GROWL
+  zone-exit: ENTITY_PLAYER_LEVELUP
+  debt-start: BLOCK_ANVIL_LAND
+  debt-end: ENTITY_PLAYER_LEVELUP
+  gui-click: UI_BUTTON_CLICK
+
+save-interval: 1
+debug: false
