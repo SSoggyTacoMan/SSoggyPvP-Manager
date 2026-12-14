@@ -15,6 +15,9 @@
     <properties>
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- Fixed timestamp makes jar/class outputs reproducible across builds -->
+        <project.build.outputTimestamp>2026-12-12T00:00:00Z</project.build.outputTimestamp>
     </properties>
 
     <repositories>
