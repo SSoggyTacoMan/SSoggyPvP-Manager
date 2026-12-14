@@ -42,6 +42,7 @@ public class PlaytimeManager {
     private boolean actionbarCountdown;
     private long chatReminderInterval;    // seconds, 0 = off
     private long newPlayerGraceSeconds;   // seconds of playtime before debt can start, 0 = off
+    private int saveIntervalMinutes;      // sanitized auto-save interval
     private boolean bossbarEnabled;
     private BarColor bossbarColor;
     private BarStyle bossbarStyle;
@@ -79,8 +80,18 @@ public class PlaytimeManager {
 
         // Debt per cycle. Precedence: debt-ratio-seconds-per-minute -> forced-seconds -> forced-minutes -> 20 minutes
         int ratioPerMinute = plugin.getConfig().getInt("playtime.debt-ratio-seconds-per-minute", -1);
+        if (ratioPerMinute < -1) {
+            plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid negative value for ''playtime.debt-ratio-seconds-per-minute'' ({0}); treating as -1 (disabled).", ratioPerMinute);
+            ratioPerMinute = -1;
+        }
         if (ratioPerMinute >= 0) {
-            this.forcedDebtSeconds = Math.max(0L, cycleSeconds / 60L) * ratioPerMinute;
+            long cyclesPerMinute = Math.max(0L, cycleSeconds / 60L);
+            try {
+                this.forcedDebtSeconds = java.lang.Math.multiplyExact(cyclesPerMinute, (long) ratioPerMinute);
+            } catch (ArithmeticException overflow) {
+                plugin.getLogger().log(Level.WARNING, "[PvPToggle] playtime.debt-ratio-seconds-per-minute overflows; clamping to Long.MAX_VALUE.");
+                this.forcedDebtSeconds = Long.MAX_VALUE;
+            }
         } else {
             int forcedSecondsConfig = plugin.getConfig().getInt("playtime.forced-seconds", -1);
             if (forcedSecondsConfig == -1) {
@@ -107,6 +118,7 @@ public class PlaytimeManager {
         this.actionbarCountdown = plugin.getConfig().getBoolean("playtime.actionbar-countdown", true);
         this.chatReminderInterval = Math.max(0, plugin.getConfig().getLong("playtime.chat-reminder-interval", 0));
         this.newPlayerGraceSeconds = Math.max(0, plugin.getConfig().getInt("playtime.new-player-grace-minutes", 0)) * 60L;
+        this.saveIntervalMinutes = Math.max(1, plugin.getConfig().getInt("save-interval", 5));
 
         this.bossbarEnabled = plugin.getConfig().getBoolean("playtime.bossbar.enabled", true);
         this.bossbarColor = parseEnum(BarColor.class, plugin.getConfig().getString("playtime.bossbar.color"), BarColor.RED);
@@ -140,7 +152,7 @@ public class PlaytimeManager {
         }.runTaskTimer(plugin, 20L, 20L);
 
         // auto-save (async to avoid blocking)
-        long saveIntervalTicks = plugin.getConfig().getInt("save-interval", 5) * 60L * 20L;
+        long saveIntervalTicks = saveIntervalMinutes * 60L * 20L;
         saveTask = new BukkitRunnable() {
             @Override
             public void run() {
@@ -287,6 +299,10 @@ public class PlaytimeManager {
 
     public long getNewPlayerGraceSeconds() {
         return newPlayerGraceSeconds;
+    }
+
+    public int getSaveIntervalMinutes() {
+        return saveIntervalMinutes;
     }
 
     /** Exposes the immutable settings used by the pure debt engine (for tests/diagnostics). */

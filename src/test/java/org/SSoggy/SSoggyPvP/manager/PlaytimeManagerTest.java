@@ -9,6 +9,7 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -280,6 +281,46 @@ class PlaytimeManagerTest {
 
         assertEquals(0, data.getPvpDebtSeconds());
         verify(bar).removeAll();
+    }
+
+    @Test
+    void testConfigReloadMidDebtPreservesDebt() {
+        data.setTotalPlaytimeSeconds(30);
+        data.setPvpDebtSeconds(45);
+
+        playtimeManager.loadConfigValues();
+        playtimeManager.updatePlayerTimesAndDebt();
+
+        assertEquals(45, data.getPvpDebtSeconds(), "reload must not clear active debt");
+        assertEquals(31, data.getTotalPlaytimeSeconds());
+    }
+
+    @Test
+    void testNegativeAndNaNConfigValuesUseSafeFallbacks() throws Exception {
+        YamlConfiguration realConfig = new YamlConfiguration();
+        realConfig.loadFromString("""
+                playtime:
+                  minutes-per-cycle: .NaN
+                  forced-seconds: -5
+                  debt-ratio-seconds-per-minute: -7
+                  max-debt-seconds: -10
+                  chat-reminder-interval: -3
+                  new-player-grace-minutes: -2
+                save-interval: -4
+                """);
+        PvPTogglePlugin realPlugin = mock(PvPTogglePlugin.class);
+        Logger realLogger = mock(Logger.class);
+        when(realPlugin.getConfig()).thenReturn(realConfig);
+        when(realPlugin.getLogger()).thenReturn(realLogger);
+
+        PlaytimeManager manager = new PlaytimeManager(realPlugin);
+
+        assertEquals(3600, manager.getCycleSeconds());
+        assertEquals(1200, manager.getForcedDebtSeconds());
+        assertEquals(0, manager.getNewPlayerGraceSeconds());
+        assertEquals(1, manager.getSaveIntervalMinutes());
+        assertEquals(0, manager.getDebtSettings().maxDebtSeconds());
+        assertEquals(0, manager.getDebtSettings().chatReminderIntervalSeconds());
     }
 
     @Test

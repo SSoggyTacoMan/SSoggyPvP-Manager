@@ -233,6 +233,39 @@ class PlaytimeDebtEngineTest {
     }
 
     @Test
+    void longOfflineGapAndSleepSkipDoNotChangeDebtOrPlaytimeWithoutTicks() {
+        TestClock clock = new TestClock();
+        PlaytimeDebtEngine engine = new PlaytimeDebtEngine(
+                settings(60, 30, 0, 0, true, true, 0), clock);
+        PlayerData data = new PlayerData();
+        data.setTotalPlaytimeSeconds(30);
+        data.setPvpDebtSeconds(45);
+
+        clock.advanceSeconds(48L * 3600L); // 48 hours offline / a sleep time-skip
+
+        assertEquals(30, data.getTotalPlaytimeSeconds());
+        assertEquals(45, data.getPvpDebtSeconds());
+
+        engine.clearPlayer(PLAYER); // quit cleanup must not touch stored debt
+        assertEquals(45, data.getPvpDebtSeconds());
+
+        PlaytimeDebtEngine.TickResult resumed = engine.tick(PLAYER, data, false, 2);
+        assertEquals(31, data.getTotalPlaytimeSeconds());
+        assertEquals(44, data.getPvpDebtSeconds());
+        assertFalse(resumed.debtEnded());
+    }
+
+    @Test
+    void debtSettingsNormalizeInvalidRanges() {
+        DebtSettings s = new DebtSettings(-10, -5, -3, -2, true, true, -9);
+        assertEquals(3600, s.cycleSeconds());
+        assertEquals(0, s.forcedDebtSeconds());
+        assertEquals(0, s.maxDebtSeconds());
+        assertEquals(0, s.graceSeconds());
+        assertEquals(0, s.chatReminderIntervalSeconds());
+    }
+
+    @Test
     void noDebtEventsWhenBypassedOrZeroPlaytimeEdge() {
         PlaytimeDebtEngine engine = new PlaytimeDebtEngine(DebtSettings.defaults(), new TestClock());
         PlayerData data = new PlayerData();

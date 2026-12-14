@@ -1,5 +1,6 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import org.bukkit.GameMode;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -37,6 +38,10 @@ public class CombatListener implements Listener {
         if (attacker == null) return;
         if (attacker.equals(victim)) return;
 
+        // Creative/spectator are outside normal PvP: vanilla already prevents damage
+        // to/from them; don't cancel events, message, or combat-tag anyone.
+        if (isPvPExemptGamemode(attacker) || isPvPExemptGamemode(victim)) return;
+
         if (debugEnabled) {
             plugin.getLogger().log(java.util.logging.Level.INFO, "[DEBUG] Combat: {0} -> {1} | damager type: {2}",
                     new Object[]{attacker.getName(), victim.getName(), event.getDamager().getType()});
@@ -70,6 +75,11 @@ public class CombatListener implements Listener {
         // toggle PvP off mid-fight (cancelled attacks must not tag anyone)
         plugin.getPvPManager().tagCombat(attacker);
         plugin.getPvPManager().tagCombat(victim);
+    }
+
+    private boolean isPvPExemptGamemode(Player player) {
+        GameMode mode = player.getGameMode();
+        return mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR;
     }
 
     private Player resolvePlayerAttacker(Entity damager) {

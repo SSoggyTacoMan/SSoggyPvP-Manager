@@ -320,6 +320,23 @@ class ZoneListenerTest {
     }
 
     @Test
+    void testMoveWorldChangeOutOfZoneWorld_SameCoordsTriggersExit() {
+        World zoneWorld = mock(World.class);
+        when(zoneWorld.getName()).thenReturn("world");
+        World otherWorld = mock(World.class);
+        when(otherWorld.getName()).thenReturn("world_the_end");
+        Location from = new Location(zoneWorld, 10, 64, 10);
+        Location to = new Location(otherWorld, 10, 64, 10);
+        when(zoneManager.isInForcedPvPZone(from)).thenReturn(true);
+        when(zoneManager.isInForcedPvPZone(to)).thenReturn(false);
+
+        try (MockedStatic<MessageUtil> mockedMsg = mockStatic(MessageUtil.class)) {
+            listener.onPlayerMove(mockMove(from, to));
+            mockedMsg.verify(() -> MessageUtil.send(eq(player), contains("left the forced PvP zone")));
+        }
+    }
+
+    @Test
     void testRenderPreviews_DrawsEdgesForAdminHoldingWand() {
         when(config.getBoolean("zone-preview.enabled", true)).thenReturn(true);
         listener.loadConfig();

@@ -173,6 +173,42 @@ class ZoneManagerTest {
     }
 
     @Test
+    void testDeleteZoneWhileInsideRemovesProtectionAndCacheImmediately() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        UUID playerId = UUID.randomUUID();
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 20, 20, 20));
+        assertTrue(zoneManager.createZone("arena", playerId));
+
+        Location inside = new Location(world, 10, 10, 10);
+        assertTrue(zoneManager.isInForcedPvPZone(inside)); // populates cache
+        assertTrue(zoneManager.deleteZone("arena"));
+        assertFalse(zoneManager.isInForcedPvPZone(inside), "deleted zone must no longer protect players inside");
+        assertNull(zoneManager.getZoneAt(inside));
+    }
+
+    @Test
+    void testRecreatingZoneReplacesBoundsAndClearsCachedContainment() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        UUID playerId = UUID.randomUUID();
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 20, 20, 20));
+        assertTrue(zoneManager.createZone("arena", playerId));
+        Location oldPoint = new Location(world, 15, 15, 15);
+        assertTrue(zoneManager.isInForcedPvPZone(oldPoint)); // cached
+
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 5, 5, 5));
+        assertTrue(zoneManager.createZone("arena", playerId));
+
+        assertFalse(zoneManager.isInForcedPvPZone(oldPoint));
+        assertTrue(zoneManager.isInForcedPvPZone(new Location(world, 2, 2, 2)));
+        assertEquals(1, zoneManager.getZones().size());
+    }
+
+    @Test
     void testIsInForcedPvPZone_DifferentWorld() {
         World world1 = mock(World.class, "world1");
         when(world1.getName()).thenReturn("world");

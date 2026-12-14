@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -144,6 +145,22 @@ class PlayerListenerTest {
         PlayerQuitEvent event = new PlayerQuitEvent(player, "Quit");
         listener.onPlayerQuit(event);
 
+        verify(pvpManager).requestSave();
+        verify(playtimeManager).handleQuit(playerId);
+        verify(pvpManager).clearCombatTag(playerId);
+    }
+
+    @Test
+    void testQuitWhileInDebtDoesNotResetStoredDebt() {
+        PlayerData data = new PlayerData();
+        data.setPvpDebtSeconds(300);
+        when(pvpManager.getPlayerData(playerId)).thenReturn(data);
+
+        PlayerQuitEvent event = new PlayerQuitEvent(player, "Quit");
+        listener.onPlayerQuit(event);
+
+        assertEquals(300, data.getPvpDebtSeconds());
+        verify(pvpManager, never()).resetPlayerData(any());
         verify(pvpManager).requestSave();
         verify(playtimeManager).handleQuit(playerId);
     }

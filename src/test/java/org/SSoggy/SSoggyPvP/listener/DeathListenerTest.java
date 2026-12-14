@@ -109,6 +109,21 @@ class DeathListenerTest {
     }
 
     @Test
+    void testForcedEnvironmentalDeathBroadcastsAndDoesNotMutateEvent() {
+        when(victim.getKiller()).thenReturn(null);
+        when(pvpManager.isForcedPvP(victim)).thenReturn(true);
+        when(zoneManager.isInForcedPvPZone(any())).thenReturn(false);
+
+        listener.onPlayerDeath(event);
+
+        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("forced PvP")), times(1));
+        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("playtime debt")), times(1));
+        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("Killer")), never());
+        verify(event).getEntity();
+        verifyNoMoreInteractions(event); // no keepInventory/drops/exp mutations
+    }
+
+    @Test
     void testKillFeedDisabledNoBroadcast() {
         when(config.getBoolean("kill-feed.enabled", true)).thenReturn(false);
         listener.loadConfig();
