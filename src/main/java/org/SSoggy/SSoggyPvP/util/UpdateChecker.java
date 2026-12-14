@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 
@@ -21,6 +22,7 @@ public class UpdateChecker implements Listener {
 
     private final PvPTogglePlugin plugin;
     private volatile String latestVersion = null;
+    private BukkitTask checkTask;
 
     public UpdateChecker(PvPTogglePlugin plugin) {
         this.plugin = plugin;
@@ -36,7 +38,7 @@ public class UpdateChecker implements Listener {
     }
 
     public void check() {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        checkTask = Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection) URI.create(apiUrl).toURL().openConnection();
@@ -79,6 +81,14 @@ public class UpdateChecker implements Listener {
         });
     }
 
+    /** Cancels the background update-check task if it is still running. */
+    public void stop() {
+        if (checkTask != null) {
+            checkTask.cancel();
+            checkTask = null;
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         if (latestVersion == null) return;
@@ -90,8 +100,10 @@ public class UpdateChecker implements Listener {
                 String msg = plugin.getConfig().getString(
                         "messages.update-available",
                         "&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)");
-                msg = msg.replace("%latest%", latestVersion)
-                         .replace("%current%", plugin.getDescription().getVersion());
+                java.util.Map<String, String> values = new java.util.HashMap<>();
+                values.put("%latest%", latestVersion);
+                values.put("%current%", plugin.getDescription().getVersion());
+                msg = MessageUtil.applyPlaceholders(msg, values);
                 MessageUtil.send(player, msg);
             }
         }, 60L); // 3 seconds after join

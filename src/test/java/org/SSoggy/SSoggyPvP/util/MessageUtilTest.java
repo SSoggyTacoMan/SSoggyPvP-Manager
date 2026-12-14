@@ -6,7 +6,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class MessageUtilTest {
@@ -45,6 +48,21 @@ class MessageUtilTest {
         MessageUtil.send(sender, null);
         MessageUtil.send(sender, "");
         verifyNoInteractions(sender);
+    }
+
+    @Test
+    void testApplyPlaceholdersSanitizesValuesAndIsSinglePass() {
+        String template = "&c%killer% &7slain &f%victim% &7at %world%";
+        String result = MessageUtil.applyPlaceholders(template, Map.of(
+                "%killer%", "&4Evil%victim%",
+                "%victim%", "Steve§c",
+                "%world%", "world&a_nether"));
+        assertEquals("&cEvil%victim% &7slain &fSteve &7at world_nether", result);
+        // inserted value containing %victim% must not be expanded in a second pass
+        assertTrue(result.contains("Evil%victim%"));
+        // missing placeholder stays untouched
+        assertEquals("&c%unknown%", MessageUtil.applyPlaceholders("&c%unknown%", Map.of("%time%", "1s")));
+        assertEquals(null, MessageUtil.applyPlaceholders(null, Map.of()));
     }
 
     @Test

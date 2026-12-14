@@ -397,6 +397,7 @@ class ZoneListenerTest {
             PlayerQuitEvent quitEvent = new PlayerQuitEvent(player, "Quit");
             listener.onPlayerQuit(quitEvent);
             verify(bar).removeAll();
+            verify(zoneManager).clearSelection(player.getUniqueId());
         }
     }
 }

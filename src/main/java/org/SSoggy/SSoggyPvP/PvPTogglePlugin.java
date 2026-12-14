@@ -32,6 +32,7 @@ public class PvPTogglePlugin extends JavaPlugin {
     private ZoneListener zoneListener;
     private DeathListener deathListener;
     private MenuListener menuListener;
+    private UpdateChecker updateChecker;
 
     @Override
     public void onEnable() {
@@ -81,7 +82,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         playtimeManager.startTracking();
 
         if (getConfig().getBoolean("check-for-updates", true)) {
-            UpdateChecker updateChecker = new UpdateChecker(this);
+            updateChecker = new UpdateChecker(this);
             getServer().getPluginManager().registerEvents(updateChecker, this);
             updateChecker.check();
         }
@@ -95,6 +96,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         if (zoneListener != null) zoneListener.stopPreviewTask();
         if (menuListener != null) menuListener.stopRefreshTask();
         if (scoreboardManager != null) scoreboardManager.stop();
+        if (updateChecker != null) updateChecker.stop();
 
         // sync saves on shutdown so data is persisted
         // async saves are fine during normal operation, but shutdown must finish writes

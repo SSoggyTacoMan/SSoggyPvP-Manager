@@ -60,6 +60,10 @@ public class MenuListener implements Listener {
 
         int slot = event.getRawSlot();
         if (slot == PvPMenu.SLOT_TOGGLE) {
+            if (!player.hasPermission("pvptoggle.use")) {
+                player.closeInventory();
+                return;
+            }
             SoundUtil.playConfigured(player, plugin.getConfig(), "gui-click");
             plugin.getPvPCommand().toggle(player);
             PvPMenu.fill(plugin, player, event.getView().getTopInventory());

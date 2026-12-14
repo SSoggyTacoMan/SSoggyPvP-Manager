@@ -47,9 +47,22 @@ class PvPCommandTest {
         when(player.getUniqueId()).thenReturn(playerId);
         when(player.getLocation()).thenReturn(mock(Location.class));
         when(player.spigot()).thenReturn(mock(Player.Spigot.class));
+        when(player.hasPermission("pvptoggle.use")).thenReturn(true);
         when(pvpManager.getPlayerData(playerId)).thenReturn(data);
 
         command = new PvPCommand(plugin);
+    }
+
+    @Test
+    void testPlayerWithoutPermissionIsDenied() {
+        when(player.hasPermission("pvptoggle.use")).thenReturn(false);
+        data.setPvpEnabled(false);
+
+        command.onCommand(player, null, "pvp", new String[]{"on"});
+
+        assertFalse(data.isPvpEnabled());
+        verify(player).sendMessage(contains("don't have permission"));
+        assertTrue(command.onTabComplete(player, null, "pvp", new String[]{""}).isEmpty());
     }
 
     @Test

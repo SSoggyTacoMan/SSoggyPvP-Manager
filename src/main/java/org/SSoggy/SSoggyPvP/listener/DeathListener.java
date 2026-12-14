@@ -1,5 +1,8 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -39,24 +42,30 @@ public class DeathListener implements Listener {
                 && plugin.getPvPManager().isEffectivePvPEnabled(victim)) {
             String world = loc.getWorld() != null ? loc.getWorld().getName() : "unknown";
 
-            String killMsg = ConfigUtil.getMessage(plugin.getConfig(), "messages.kill-feed",
-                    "&c⚔ &f%killer% &7slain &f%victim% &7at &f%world% %x%, %y%, %z%")
-                    .replace("%killer%", killer.getName())
-                    .replace("%victim%", victim.getName())
-                    .replace("%world%", world)
-                    .replace("%x%", String.valueOf(loc.getBlockX()))
-                    .replace("%y%", String.valueOf(loc.getBlockY()))
-                    .replace("%z%", String.valueOf(loc.getBlockZ()));
+            Map<String, String> placeholders = new HashMap<>();
+            placeholders.put("%killer%", killer.getName());
+            placeholders.put("%victim%", victim.getName());
+            placeholders.put("%world%", world);
+            placeholders.put("%x%", String.valueOf(loc.getBlockX()));
+            placeholders.put("%y%", String.valueOf(loc.getBlockY()));
+            placeholders.put("%z%", String.valueOf(loc.getBlockZ()));
+            String killMsg = MessageUtil.applyPlaceholders(
+                    ConfigUtil.getMessage(plugin.getConfig(), "messages.kill-feed",
+                            "&c⚔ &f%killer% &7slain &f%victim% &7at &f%world% %x%, %y%, %z%"),
+                    placeholders);
             Bukkit.broadcastMessage(MessageUtil.colorize(killMsg));
         }
 
         // any death while forced into PvP (zone or debt) gets the distinct announcement,
         // including falls and other environmental deaths with no killer
         if (plugin.getPvPManager().isForcedPvP(victim)) {
-            String forcedMsg = ConfigUtil.getMessage(plugin.getConfig(), "messages.forced-death",
-                    "&4☠ &f%victim% &cdied in forced PvP &7(%reason%&7)")
-                    .replace("%victim%", victim.getName())
-                    .replace("%reason%", plugin.getZoneManager().isInForcedPvPZone(loc) ? "zone" : "playtime debt");
+            Map<String, String> placeholders = new HashMap<>();
+            placeholders.put("%victim%", victim.getName());
+            placeholders.put("%reason%", plugin.getZoneManager().isInForcedPvPZone(loc) ? "zone" : "playtime debt");
+            String forcedMsg = MessageUtil.applyPlaceholders(
+                    ConfigUtil.getMessage(plugin.getConfig(), "messages.forced-death",
+                            "&4☠ &f%victim% &cdied in forced PvP &7(%reason%&7)"),
+                    placeholders);
             Bukkit.broadcastMessage(MessageUtil.colorize(forcedMsg));
         }
     }

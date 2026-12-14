@@ -206,6 +206,18 @@ class PvPAdminCommandTest {
     }
 
     @Test
+    void testTabCompleteEmptyWithoutPermission() {
+        when(sender.hasPermission("pvptoggle.admin")).thenReturn(false);
+        assertTrue(command.onTabComplete(sender, null, "pvpadmin", new String[]{""}).isEmpty());
+        assertTrue(command.onTabComplete(sender, null, "pvpadmin", new String[0]).isEmpty());
+    }
+
+    @Test
+    void testTabCompleteEmptyArgsDoesNotThrow() {
+        assertNotNull(command.onTabComplete(sender, null, "pvpadmin", new String[0]));
+    }
+
+    @Test
     void testTabCompleteFirstArg() {
         List<String> result = command.onTabComplete(sender, null, "pvpadmin", new String[]{""});
         assertTrue(result.containsAll(List.of("wand", "zone", "player", "reload")));

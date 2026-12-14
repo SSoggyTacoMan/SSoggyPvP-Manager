@@ -31,6 +31,11 @@ public class PvPCommand implements TabExecutor {
             MessageUtil.send(sender, "&cThis command can only be used by players.");
             return true;
         }
+        if (!player.hasPermission("pvptoggle.use")) {
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.no-permission",
+                    "&4&l✘ &cYou don't have permission to do that!"));
+            return true;
+        }
 
         if (args.length == 0) {
             showStatus(player);
@@ -178,6 +183,7 @@ public class PvPCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("pvptoggle.use")) return Collections.emptyList();
         if (args.length == 1) {
             return Stream.of("on", "off", "toggle", "status", "menu", "board")
                     .filter(s -> s.startsWith(args[0].toLowerCase()))

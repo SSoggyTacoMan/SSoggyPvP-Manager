@@ -78,6 +78,7 @@ class MenuListenerTest {
         when(player.getUniqueId()).thenReturn(playerId);
         when(player.getLocation()).thenReturn(mock(Location.class));
         when(player.hasPermission("pvptoggle.bypass")).thenReturn(false);
+        when(player.hasPermission("pvptoggle.use")).thenReturn(true);
 
         top = mock(Inventory.class);
         PvPMenuHolder holder = new PvPMenuHolder(playerId);
@@ -105,6 +106,18 @@ class MenuListenerTest {
 
         verify(clickEvent).setCancelled(true);
         verify(pvpCommand).toggle(player);
+    }
+
+    @Test
+    void testToggleSlotWithoutUsePermissionClosesWithoutToggling() {
+        when(player.hasPermission("pvptoggle.use")).thenReturn(false);
+        when(clickEvent.getRawSlot()).thenReturn(PvPMenu.SLOT_TOGGLE);
+
+        listener.onInventoryClick(clickEvent);
+
+        verify(clickEvent).setCancelled(true);
+        verify(player).closeInventory();
+        verify(pvpCommand, never()).toggle(any());
     }
 
     @Test

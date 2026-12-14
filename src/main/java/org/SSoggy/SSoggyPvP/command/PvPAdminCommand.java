@@ -134,9 +134,9 @@ public class PvPAdminCommand implements TabExecutor {
             return;
         }
         if (plugin.getZoneManager().deleteZone(args[2])) {
-            MessageUtil.send(sender, "&aZone '&f" + args[2] + "&a' deleted.");
+            MessageUtil.send(sender, "&aZone '&f" + MessageUtil.sanitizePlaceholderValue(args[2]) + "&a' deleted.");
         } else {
-            MessageUtil.send(sender, "&cZone '&f" + args[2] + "&c' not found.");
+            MessageUtil.send(sender, "&cZone '&f" + MessageUtil.sanitizePlaceholderValue(args[2]) + "&c' not found.");
         }
     }
 
@@ -159,7 +159,7 @@ public class PvPAdminCommand implements TabExecutor {
         }
         PvPZone zone = plugin.getZoneManager().getZone(args[2]);
         if (zone == null) {
-            MessageUtil.send(sender, "&cZone '&f" + args[2] + "&c' not found.");
+            MessageUtil.send(sender, "&cZone '&f" + MessageUtil.sanitizePlaceholderValue(args[2]) + "&c' not found.");
             return;
         }
         int sizeX = zone.getX2() - zone.getX1() + 1;
@@ -195,16 +195,19 @@ public class PvPAdminCommand implements TabExecutor {
         String playerName = args[1];
         OfflinePlayer target = getOfflinePlayerExact(playerName);
         if (target == null) {
-            MessageUtil.send(sender, "&cPlayer '&f" + playerName + "&c' has never joined this server.");
+            MessageUtil.send(sender, "&cPlayer '&f"
+                    + MessageUtil.sanitizePlaceholderValue(playerName) + "&c' has never joined this server.");
             return;
         }
 
         UUID uuid = target.getUniqueId();
         PlayerData data = plugin.getPvPManager().getPlayerData(uuid);
+        String safePlayerName = MessageUtil.sanitizePlaceholderValue(
+                target.getName() != null ? target.getName() : playerName);
 
         switch (args[2].toLowerCase()) {
             case "info" -> {
-                MessageUtil.send(sender, "&6&l══════ Player: " + playerName + " ══════");
+                MessageUtil.send(sender, "&6&l══════ Player: " + safePlayerName + " ══════");
                 MessageUtil.send(sender, "&7PvP toggle: " + (data.isPvpEnabled() ? "&aOn" : "&cOff"));
                 MessageUtil.send(sender, "&7Total playtime: &f" + MessageUtil.formatTime(data.getTotalPlaytimeSeconds()));
                 MessageUtil.send(sender, "&7Processed cycles: &f" + data.getProcessedCycles());
@@ -213,7 +216,7 @@ public class PvPAdminCommand implements TabExecutor {
             }
             case "reset" -> {
                 plugin.getPvPManager().resetPlayerData(uuid);
-                MessageUtil.send(sender, "&aAll data for '&f" + playerName + "&a' has been reset.");
+                MessageUtil.send(sender, "&aAll data for '&f" + safePlayerName + "&a' has been reset.");
             }
             case "setpvp" -> {
                 if (args.length < 4
@@ -223,7 +226,7 @@ public class PvPAdminCommand implements TabExecutor {
                 }
                 boolean enabled = args[3].equalsIgnoreCase("on");
                 data.setPvpEnabled(enabled);
-                MessageUtil.send(sender, "&aPvP toggle for '&f" + playerName + "&a' set to "
+                MessageUtil.send(sender, "&aPvP toggle for '&f" + safePlayerName + "&a' set to "
                         + (enabled ? "&aOn" : "&cOff"));
             }
             case "setdebt" -> {
@@ -234,13 +237,13 @@ public class PvPAdminCommand implements TabExecutor {
                 }
                 long seconds = TimeUtil.parseDuration(args[3]);
                 if (seconds < 0) {
-                    MessageUtil.send(sender, "&cInvalid duration: &f" + args[3]
+                    MessageUtil.send(sender, "&cInvalid duration: &f" + MessageUtil.sanitizePlaceholderValue(args[3])
                             + " &7(use seconds, e.g. &f300&7, or &fs/m/h/d &7suffixes like &f20m &7or &f1h30m&7)");
                     return;
                 }
                 data.setPvpDebtSeconds(seconds);
                 MessageUtil.send(sender,
-                        "&aPvP debt for '&f" + playerName + "&a' set to &f"
+                        "&aPvP debt for '&f" + safePlayerName + "&a' set to &f"
                                 + MessageUtil.formatTime(data.getPvpDebtSeconds()));
             }
             default -> MessageUtil.send(sender, "&cUsage: /pvpadmin player <name> <info|reset|setdebt|setpvp>");
@@ -268,6 +271,7 @@ public class PvPAdminCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("pvptoggle.admin")) return List.of();
         List<String> completions = new ArrayList<>();
 
         switch (args.length) {
@@ -298,7 +302,7 @@ public class PvPAdminCommand implements TabExecutor {
             }
         }
 
-        String last = args[args.length - 1].toLowerCase();
+        String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase();
         return completions.stream()
                 .filter(s -> s.toLowerCase().startsWith(last))
                 .toList();

@@ -249,6 +249,7 @@ public class ZoneListener implements Listener {
         chatExitCooldowns.remove(playerId);
         actionbarExitCooldowns.remove(playerId);
         hideZoneBar(playerId);
+        plugin.getZoneManager().clearSelection(playerId);
     }
 
     private void showZoneBar(Player player) {
