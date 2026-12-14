@@ -1,20 +1,22 @@
-api: SSoggyPvP-Manager
 name: SSoggyPvP-Manager
 version: ${project.version}
 main: org.SSoggy.SSoggyPvP.PvPTogglePlugin
 api-version: '1.20'
 description: PvP toggle with forced zones and playtime-based forced PvP
 authors: [SSoggyPvP]
+website: https://github.com/SSoggyTacoMan/SSoggyPvP-Manager
 
 commands:
   pvp:
     description: Toggle your PvP status
-    usage: /pvp <on|off|status>
+    usage: /pvp <on|off|toggle|status|menu|board>
     permission: pvptoggle.use
+    permission-message: "\u00A74\u00A7l✘ \u00A7cYou don't have permission to do that!"
   pvpadmin:
     description: PvP admin commands
     usage: /pvpadmin <wand|zone|player|reload>
     permission: pvptoggle.admin
+    permission-message: "\u00A74\u00A7l✘ \u00A7cYou don't have permission to do that!"
 
 permissions:
   pvptoggle.use:

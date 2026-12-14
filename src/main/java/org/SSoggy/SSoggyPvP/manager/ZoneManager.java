@@ -76,7 +76,16 @@ public class ZoneManager {
         return selections.get(playerId);
     }
 
+    // zone names become YAML keys, so restrict them to safe characters
+    private static final java.util.regex.Pattern ZONE_NAME_PATTERN =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{1,32}$");
+
+    public static boolean isValidZoneName(String name) {
+        return name != null && ZONE_NAME_PATTERN.matcher(name).matches();
+    }
+
     public boolean createZone(String name, UUID playerUUID) {
+        if (!isValidZoneName(name)) return false;
         Location[] selection = selections.get(playerUUID);
         if (selection == null || selection[0] == null || selection[1] == null) return false;
         World worldA = selection[0].getWorld();
@@ -92,8 +101,14 @@ public class ZoneManager {
             zoneList = List.copyOf(zones.values());
             clearZoneCache(); // clear cache when zones change
         }
+        selections.remove(playerUUID); // selection consumed
         saveZonesAsync();
         return true;
+    }
+
+    /** Clears a player's wand selection without creating a zone. */
+    public void clearSelection(UUID playerId) {
+        selections.remove(playerId);
     }
 
     public boolean deleteZone(String name) {
@@ -114,6 +129,15 @@ public class ZoneManager {
 
     public PvPZone getZone(String name) {
         return zones.get(name.toLowerCase());
+    }
+
+    /** Returns the first forced zone containing the location, or null. */
+    public PvPZone getZoneAt(Location location) {
+        if (location == null) return null;
+        for (PvPZone zone : zoneList) {
+            if (zone.contains(location)) return zone;
+        }
+        return null;
     }
 
     public Collection<PvPZone> getZones() {
@@ -183,39 +207,28 @@ public class ZoneManager {
 
     public void saveZones() {
         synchronized (saveLock) {
-            YamlConfiguration config = new YamlConfiguration();
-            for (Map.Entry<String, PvPZone> entry : zones.entrySet()) {
-                PvPZone zone = entry.getValue();
-                String path = "zones." + entry.getKey();
-                config.set(path + ".name",  zone.getName());
-                config.set(path + ".world", zone.getWorldName());
-                config.set(path + ".x1", zone.getX1());
-                config.set(path + ".y1", zone.getY1());
-                config.set(path + ".z1", zone.getZ1());
-                config.set(path + ".x2", zone.getX2());
-                config.set(path + ".y2", zone.getY2());
-                config.set(path + ".z2", zone.getZ2());
-            }
-            YamlUtil.saveConfig(config, plugin.getDataFolder(), "zones.yml",
+            YamlUtil.saveConfig(buildZonesConfig(zones), plugin.getDataFolder(), "zones.yml",
                     plugin.getLogger(), "Failed to save zones");
         }
     }
-    
+
     private void saveZonesAsync() {
         // snapshot zones under synchronization to prevent ConcurrentModificationException
         final Map<String, PvPZone> zoneSnapshot;
         synchronized (saveLock) {
             zoneSnapshot = new LinkedHashMap<>(zones);
         }
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> saveZonesSnapshot(zoneSnapshot));
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () ->
+                YamlUtil.saveConfig(buildZonesConfig(zoneSnapshot), plugin.getDataFolder(), "zones.yml",
+                        plugin.getLogger(), "Failed to save zones"));
     }
-    
-    private void saveZonesSnapshot(Map<String, PvPZone> zoneSnapshot) {
+
+    private static YamlConfiguration buildZonesConfig(Map<String, PvPZone> zoneMap) {
         YamlConfiguration config = new YamlConfiguration();
-        for (Map.Entry<String, PvPZone> entry : zoneSnapshot.entrySet()) {
+        for (Map.Entry<String, PvPZone> entry : zoneMap.entrySet()) {
             PvPZone zone = entry.getValue();
             String path = "zones." + entry.getKey();
-            config.set(path + ".name", zone.getName());
+            config.set(path + ".name",  zone.getName());
             config.set(path + ".world", zone.getWorldName());
             config.set(path + ".x1", zone.getX1());
             config.set(path + ".y1", zone.getY1());
@@ -224,7 +237,6 @@ public class ZoneManager {
             config.set(path + ".y2", zone.getY2());
             config.set(path + ".z2", zone.getZ2());
         }
-        YamlUtil.saveConfig(config, plugin.getDataFolder(), "zones.yml",
-                plugin.getLogger(), "Failed to save zones");
+        return config;
     }
 }

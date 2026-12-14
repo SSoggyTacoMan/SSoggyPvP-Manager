@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
@@ -23,6 +24,11 @@ public class PvPManager {
     private final Map<UUID, PlayerData> playerDataMap = new ConcurrentHashMap<>();
     private volatile boolean debugEnabled;
 
+    // combat tag: players recently hit by another player can't toggle PvP off
+    private final Map<UUID, Long> combatTagUntil = new ConcurrentHashMap<>();
+    private LongSupplier clock = System::currentTimeMillis; // injectable for tests
+    private volatile long combatTagMillis; // 0 = disabled
+
     // sync writes to the player data file
     private final Object saveLock = new Object();
 
@@ -36,6 +42,49 @@ public class PvPManager {
 
     public void loadConfigValues() {
         this.debugEnabled = plugin.getConfig().getBoolean("debug", false);
+        this.combatTagMillis = Math.max(0, plugin.getConfig().getLong("combat-tag.seconds", 10)) * 1000L;
+        // disabling the tag on reload must not leave existing tags blocking /pvp off
+        if (combatTagMillis == 0) combatTagUntil.clear();
+    }
+
+    /** Tags a player as in combat for the configured duration. */
+    public void tagCombat(Player player) {
+        if (combatTagMillis > 0) {
+            tagCombatUntil(player.getUniqueId(), clock.getAsLong() + combatTagMillis);
+        }
+    }
+
+    /** Test hook: replaces the time source used for combat-tag deadlines. */
+    void setClock(LongSupplier clock) {
+        this.clock = clock;
+    }
+
+    void tagCombatUntil(UUID playerUuid, long untilMillis) {
+        combatTagUntil.put(playerUuid, untilMillis);
+    }
+
+    public boolean isInCombat(Player player) {
+        Long until = combatTagUntil.get(player.getUniqueId());
+        if (until == null) return false;
+        if (until <= clock.getAsLong()) {
+            combatTagUntil.remove(player.getUniqueId(), until);
+            return false;
+        }
+        return true;
+    }
+
+    /** Seconds of combat tag remaining, 0 when not in combat. */
+    public long getCombatRemainingSeconds(Player player) {
+        Long until = combatTagUntil.get(player.getUniqueId());
+        if (until == null) return 0;
+        long remainingMillis = until - clock.getAsLong();
+        if (remainingMillis <= 0) return 0;
+        // round up so a partial second still reads as 1s, never 0s while in combat
+        return (remainingMillis + 999) / 1000;
+    }
+
+    public void clearCombatTag(UUID playerUuid) {
+        combatTagUntil.remove(playerUuid);
     }
 
     // grab or make player data
@@ -43,6 +92,7 @@ public class PvPManager {
         return playerDataMap.computeIfAbsent(playerUuid, k -> {
             PlayerData data = new PlayerData();
             data.setPvpEnabled(plugin.getConfig().getBoolean("default-pvp-state", false));
+            data.setScoreboardEnabled(plugin.getConfig().getBoolean("scoreboard.enabled", true));
             return data;
         });
     }
@@ -51,6 +101,7 @@ public class PvPManager {
     public void resetPlayerData(UUID playerUuid) {
         PlayerData data = new PlayerData();
         data.setPvpEnabled(plugin.getConfig().getBoolean("default-pvp-state", false));
+        data.setScoreboardEnabled(plugin.getConfig().getBoolean("scoreboard.enabled", true));
         playerDataMap.put(playerUuid, data);
     }
 
@@ -96,6 +147,8 @@ public class PvPManager {
                 data.setTotalPlaytimeSeconds(section.getLong("total-playtime-seconds", 0));
                 data.setProcessedCycles(section.getInt("processed-cycles", 0));
                 data.setPvpDebtSeconds(section.getLong("pvp-debt-seconds", 0));
+                data.setScoreboardEnabled(section.getBoolean("scoreboard",
+                        plugin.getConfig().getBoolean("scoreboard.enabled", true)));
                 playerDataMap.put(uuid, data);
             } catch (IllegalArgumentException e) {
                 plugin.getLogger().log(Level.WARNING,
@@ -126,6 +179,7 @@ public class PvPManager {
             config.set(path + ".total-playtime-seconds", data.getTotalPlaytimeSeconds());
             config.set(path + ".processed-cycles",       data.getProcessedCycles());
             config.set(path + ".pvp-debt-seconds",       data.getPvpDebtSeconds());
+            config.set(path + ".scoreboard",             data.isScoreboardEnabled());
         }
 
         synchronized (saveLock) {

@@ -1,15 +1,18 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
+import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
 
 public class CombatListener implements Listener {
@@ -49,7 +52,7 @@ public class CombatListener implements Listener {
 
         if (!attackerPvP) {
             MessageUtil.send(attacker,
-                    plugin.getConfig().getString("messages.pvp-blocked-attacker",
+                    ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-blocked-attacker",
                             "&c&l\u2718 &cYour PvP is off! &7Use &a/pvp on &7to fight."));
             event.setCancelled(true);
             return;
@@ -57,10 +60,16 @@ public class CombatListener implements Listener {
 
         if (!victimPvP) {
             MessageUtil.send(attacker,
-                    plugin.getConfig().getString("messages.pvp-blocked-victim",
+                    ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-blocked-victim",
                             "&c&l\u2718 &cThat player has PvP disabled!"));
             event.setCancelled(true);
+            return;
         }
+
+        // the hit lands: tag both players as in combat so neither can
+        // toggle PvP off mid-fight (cancelled attacks must not tag anyone)
+        plugin.getPvPManager().tagCombat(attacker);
+        plugin.getPvPManager().tagCombat(victim);
     }
 
     private Player resolvePlayerAttacker(Entity damager) {
@@ -75,6 +84,16 @@ public class CombatListener implements Listener {
                 && tameable.isTamed()
                 && tameable.getOwner() instanceof Player owner) {
             return owner;
+        }
+        // TNT placed by a player still counts as that player's attack
+        if (damager instanceof TNTPrimed tnt
+                && tnt.getSource() instanceof Player owner) {
+            return owner;
+        }
+        // lingering potion thrown by a player
+        if (damager instanceof AreaEffectCloud cloud
+                && cloud.getSource() instanceof Player thrower) {
+            return thrower;
         }
         return null;
     }

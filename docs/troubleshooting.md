@@ -35,6 +35,7 @@ Common reasons:
 - selection was not fully set
 - both corners are not in the same world
 - a zone with that name already exists
+- the name contains characters other than letters, digits, `-` or `_` (max 32 chars)
 
 Useful commands:
 

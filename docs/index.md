@@ -8,11 +8,12 @@ SSoggyPvP-Manager gives players direct control over their PvP status while givin
 
 ## Overview
 
-- Player-controlled PvP toggling with `/pvp on`, `/pvp off`, and `/pvp status`
+- Player-controlled PvP toggling with `/pvp on`, `/pvp off`, `/pvp toggle`, and `/pvp status`
 - Forced PvP zones for arenas, dungeons, events, or contested areas
 - Playtime-based forced PvP cycles to prevent indefinite avoidance
+- Boss bar, action bar, chat reminders, and sounds while forced PvP is active
 - YAML-backed persistence for player data and zone definitions
-- Configurable messages, wand material, save interval, and debug logging
+- Fully configurable messages, sounds, wand, save interval, and debug logging
 
 ## Requirements
 
@@ -37,7 +38,7 @@ SSoggyPvP-Manager gives players direct control over their PvP status while givin
 2. Adjust `plugins/SSoggyPvP-Manager/config.yml`.
 3. Give admins access to `pvptoggle.admin`.
 4. Create a zone with `/pvpadmin wand` and `/pvpadmin zone create <name>`.
-5. Test forced PvP with `/pvp status` and `/pvpadmin simtime <seconds>`.
+5. Test forced PvP with `/pvp status` and `/pvpadmin player <name> setdebt 20m`.
 
 ## Key Features
 

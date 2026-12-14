@@ -1,114 +1,123 @@
 # SSoggyPvP-Manager
 
-A powerful and flexible PvP management plugin for Minecraft servers.
+**Version 2.3.0** | Minecraft 1.20+ | Bukkit/Spigot/Paper/Purpur | Java 17+
 
-## Overview
+A powerful and flexible PvP management plugin for Minecraft servers. Give players control over their PvP status while enforcing PvP in zones and through a playtime debt system.
 
-SSoggyPvP-Manager gives your players complete control over their PvP experience while providing server administrators with advanced tools to manage PvP enforcement. Perfect for survival servers, minigame networks, and anywhere you need fine-grained PvP control.
+> **[Read the Full Documentation Wiki →](https://SSoggyTacoMan.github.io/SSoggyPvP-Manager/)** — installation, configuration reference, commands, and troubleshooting.
+
+---
 
 ## Key Features
 
 **Player Control**
-- Simple commands to enable or disable PvP at will
-- Clear status checking with customizable messages
-- Protection from unwanted combat
+- `/pvp on`, `/pvp off`, `/pvp toggle`, and `/pvp status`
+- Clear status output, including a countdown to your next forced PvP cycle
+- Protection from unwanted combat when PvP is off
+- Kill feed with coordinates for real PvP kills, plus a distinct announcement when someone dies during forced PvP
+- Combat tag: getting hit blocks `/pvp off` briefly, so you can't toggle off mid-fight
+- In-game UI: `/pvp menu` clickable GUI, `/pvp board` live scoreboard sidebar, and screen titles on forced-PvP events
 
-**Administrative Tools**
-- Create forced PvP zones with an easy-to-use wand tool
-- Define rectangular regions where PvP is always active
-- Manage player PvP data and reset states as needed
+**Forced PvP Zones**
+- Create rectangular forced PvP zones with an easy-to-use wand tool
+- Configurable wand material and name, plus a live particle preview of your selection
+- Enter/exit messages, action bars, sounds, and a boss bar while inside
+- Perfect for arenas, dungeons, event areas, and contested regions
 
-**Playtime-Based System**
-- Automatic forced PvP periods based on player activity
-- Configurable cycles prevent indefinite PvP avoidance
-- Smart debt system only counts down when multiple players are online
-- Bypass permissions for VIP or staff members
+**Playtime Debt System**
+- Every X minutes of playtime triggers a forced PvP period
+- Configurable cycle length, debt per cycle, per-minute debt ratio, max debt cap, and a new-player grace period
+- Debt only counts down when 2+ players are online (configurable)
+- Logging out does not clear debt
+- Boss bar + action bar countdown, optional chat reminders, and sounds while forced
+- Bypass permission for staff/VIPs
+
+---
+
+## Requirements
+
+- **Minecraft:** 1.20 or newer
+- **Server:** Bukkit, Spigot, Paper, or Purpur
+- **Java:** 17 or newer
 
 **Highly Configurable**
-- Customize all messages with color code support
-- Adjust playtime cycles and forced PvP duration
-- Configure zone wand material and save intervals
-- Debug mode for troubleshooting
+- Every message customizable with `&` color codes and `%time%` placeholders
+- Configurable sounds for toggles, zone enter/exit, and debt start/end
+- Boss bar color, style, and title
+- Auto-save interval and debug mode
 
 ## Quick Start
 
-1. Install the plugin in your `plugins/` directory
-2. Start your server
-3. Players can use `/pvp on` or `/pvp off` to toggle their status
-4. Admins can create zones with `/pvpadmin wand` and zone commands
-5. Customize messages and settings in `config.yml`
+1. Drop the jar into your server's `plugins/` directory and start the server
+2. Players use `/pvp on` / `/pvp off` / `/pvp toggle` / `/pvp status`
+3. Admins run `/pvpadmin wand`, select two corners (watch the particle outline), then `/pvpadmin zone create <name>`
+4. Tune everything in `plugins/SSoggyPvP-Manager/config.yml` and apply with `/pvpadmin reload`
+
+---
 
 ## Commands
 
-### For Players
-- `/pvp on` - Enable PvP
-- `/pvp off` - Disable PvP
-- `/pvp status` - Check current status
+### Players
+- `/pvp on` — enable PvP
+- `/pvp off` — disable PvP (blocked while forced)
+- `/pvp toggle` — flip your PvP state
+- `/pvp status` — current state, debt, playtime, next forced cycle
+- `/pvp menu` — clickable GUI with live toggle and status
+- `/pvp board` — toggle the scoreboard sidebar
 
-### For Admins
-- `/pvpadmin wand` - Get zone selection tool
-- `/pvpadmin zone create <name>` - Create forced PvP zone
-- `/pvpadmin zone delete <name>` - Remove zone
-- `/pvpadmin zone list` - List all zones
-- `/pvpadmin player <name> info` - View player data
-- `/pvpadmin reload` - Reload configuration
-
-## How Zones Work
-
-Creating forced PvP zones is simple:
-
-1. Get the wand with `/pvpadmin wand`
-2. Left-click one corner of your zone
-3. Right-click the opposite corner
-4. Run `/pvpadmin zone create <name>`
-
-Players inside these zones cannot disable PvP, making them perfect for arenas, dungeons, or specific PvP areas.
-
-## Playtime Debt Explained
-
-The playtime debt system ensures players can't avoid PvP indefinitely:
-
-- Every hour of playtime (configurable) triggers a forced PvP period
-- Default is 20 minutes of forced PvP per hour played
-- Debt only decreases when 2+ players are online
-- Logging out doesn't help - debt persists across sessions
-- Admins can bypass this with the `pvptoggle.bypass` permission
-
-This creates engaging dynamics where players must occasionally participate in PvP, promoting server activity and interaction.
+### Admins
+- `/pvpadmin wand` — get the zone selection tool
+- `/pvpadmin zone create <name>` — create a forced PvP zone
+- `/pvpadmin zone delete <name>` — remove a zone
+- `/pvpadmin zone list` — list all zones
+- `/pvpadmin zone info <name>` — zone details including size
+- `/pvpadmin player <name> info` — view player data
+- `/pvpadmin player <name> reset` — reset player data
+- `/pvpadmin player <name> setdebt <duration>` — set debt (`300`, `20m`, `1h30m`)
+- `/pvpadmin player <name> setpvp <on|off>` — set a player's PvP toggle
+- `/pvpadmin reload` — reload configuration
 
 ## Permissions
 
-- `pvptoggle.use` - Use /pvp commands (default: everyone)
-- `pvptoggle.admin` - Use /pvpadmin commands (default: ops)
-- `pvptoggle.bypass` - Skip playtime debt (default: ops)
+| Permission | Description | Default |
+|------------|-------------|---------|
+| `pvptoggle.use` | Use `/pvp` commands | everyone |
+| `pvptoggle.admin` | Use `/pvpadmin` commands | op |
+| `pvptoggle.bypass` | Skip playtime debt | op |
 
-## Configuration
+---
 
-All settings are in `config.yml`:
+## Configuration Highlights
 
-- Default PvP state for new players
-- Playtime cycle duration and forced PvP length
-- Custom messages with color codes
-- Zone wand material
-- Auto-save intervals
-- Debug mode
+```yaml
+playtime:
+  minutes-per-cycle: 60               # playtime per forced PvP cycle
+  forced-seconds: 1200                # debt per cycle
+  debt-ratio-seconds-per-minute: -1   # or: debt = minutes-per-cycle * ratio
+  max-debt-seconds: 0                 # 0 = no cap
+  solo-accumulate: true
+  solo-forced: false
+  bossbar:
+    enabled: true
+    color: RED
+    style: SOLID
+```
 
-## Compatibility
-
-- Minecraft 1.20+
-- Bukkit, Spigot, Paper, Purpur
-- Java 17+
+All messages live under `messages:` and support `&` color codes with a `%time%` placeholder. Sounds live under `sounds:`.
 
 ## Data Storage
 
 Player data and zones are stored in YAML files with automatic saving:
-- Every 5 minutes (configurable)
+
+- Every 5 minutes (configurable via `save-interval`)
 - On player logout
 - On server shutdown
 
+---
+
 ## Support
 
-Need help or found a bug? Visit the GitHub repository to open an issue or check the documentation.
+Bug reports, feature requests, and questions: open an issue on the [GitHub repository](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/issues).
 
 ## License
 

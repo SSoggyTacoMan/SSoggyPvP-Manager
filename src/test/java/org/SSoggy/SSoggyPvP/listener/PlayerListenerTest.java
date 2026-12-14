@@ -17,6 +17,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import org.bukkit.configuration.file.FileConfiguration;
+
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.manager.PlaytimeManager;
 import org.SSoggy.SSoggyPvP.manager.PvPManager;
@@ -42,9 +44,11 @@ class PlayerListenerTest {
         playtimeManager = mock(PlaytimeManager.class);
         player = mock(Player.class);
         scheduler = mock(BukkitScheduler.class);
+        FileConfiguration config = mock(FileConfiguration.class);
 
         when(plugin.getPvPManager()).thenReturn(pvpManager);
         when(plugin.getPlaytimeManager()).thenReturn(playtimeManager);
+        when(plugin.getConfig()).thenReturn(config);
         when(player.getUniqueId()).thenReturn(playerId);
 
         listener = new PlayerListener(plugin);
@@ -141,5 +145,6 @@ class PlayerListenerTest {
         listener.onPlayerQuit(event);
 
         verify(pvpManager).requestSave();
+        verify(playtimeManager).handleQuit(playerId);
     }
 }

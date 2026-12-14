@@ -14,7 +14,7 @@ The plugin is configured for Minecraft 1.20+.
 
 ## Can players disable PvP anywhere?
 
-No. Forced PvP zones and active playtime debt override the player's manual toggle.
+No. Forced PvP zones and active playtime debt override the player's manual toggle. There is also a combat tag: after being hit by another player, `/pvp off` is blocked for `combat-tag.seconds` (default 10), so nobody can become immune mid-fight.
 
 ## How do I create a PvP zone?
 
@@ -29,11 +29,13 @@ You must select two corners in the same world first.
 
 ## How do I test the playtime system quickly?
 
-Use the simulation command:
+Grant yourself forced PvP debt directly (no waiting for a full cycle):
 
 ```bash
-/pvpadmin simtime 3600
+/pvpadmin player YourName setdebt 20m
 ```
+
+Then check the result with `/pvp status`. Clear it again with `setdebt 0`.
 
 ## Where is player data stored?
 

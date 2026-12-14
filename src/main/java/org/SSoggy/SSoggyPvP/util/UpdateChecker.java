@@ -42,6 +42,7 @@ public class UpdateChecker implements Listener {
                 connection = (HttpURLConnection) URI.create(apiUrl).toURL().openConnection();
                 connection.setRequestMethod("GET");
                 connection.setRequestProperty("Accept", "application/vnd.github.v3+json");
+                connection.setRequestProperty("User-Agent", "SSoggyPvP-Manager/" + plugin.getDescription().getVersion());
                 connection.setConnectTimeout(5000);
                 connection.setReadTimeout(5000);
 
