@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
@@ -25,6 +26,7 @@ public class PvPManager {
 
     // combat tag: players recently hit by another player can't toggle PvP off
     private final Map<UUID, Long> combatTagUntil = new ConcurrentHashMap<>();
+    private LongSupplier clock = System::currentTimeMillis; // injectable for tests
     private volatile long combatTagMillis; // 0 = disabled
 
     // sync writes to the player data file
@@ -48,8 +50,13 @@ public class PvPManager {
     /** Tags a player as in combat for the configured duration. */
     public void tagCombat(Player player) {
         if (combatTagMillis > 0) {
-            tagCombatUntil(player.getUniqueId(), System.currentTimeMillis() + combatTagMillis);
+            tagCombatUntil(player.getUniqueId(), clock.getAsLong() + combatTagMillis);
         }
+    }
+
+    /** Test hook: replaces the time source used for combat-tag deadlines. */
+    void setClock(LongSupplier clock) {
+        this.clock = clock;
     }
 
     void tagCombatUntil(UUID playerUuid, long untilMillis) {
@@ -59,7 +66,7 @@ public class PvPManager {
     public boolean isInCombat(Player player) {
         Long until = combatTagUntil.get(player.getUniqueId());
         if (until == null) return false;
-        if (until <= System.currentTimeMillis()) {
+        if (until <= clock.getAsLong()) {
             combatTagUntil.remove(player.getUniqueId(), until);
             return false;
         }
@@ -70,7 +77,7 @@ public class PvPManager {
     public long getCombatRemainingSeconds(Player player) {
         Long until = combatTagUntil.get(player.getUniqueId());
         if (until == null) return 0;
-        long remainingMillis = until - System.currentTimeMillis();
+        long remainingMillis = until - clock.getAsLong();
         if (remainingMillis <= 0) return 0;
         // round up so a partial second still reads as 1s, never 0s while in combat
         return (remainingMillis + 999) / 1000;

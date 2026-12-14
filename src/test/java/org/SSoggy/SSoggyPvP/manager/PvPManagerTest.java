@@ -123,15 +123,19 @@ class PvPManagerTest {
 
     @Test
     void testCombatRemainingRoundsUpPartialSeconds() {
+        final long[] now = {1_000_000L};
+        pvpManager.setClock(() -> now[0]);
         UUID id = UUID.randomUUID();
         Player player = mock(Player.class);
         when(player.getUniqueId()).thenReturn(id);
 
-        pvpManager.tagCombatUntil(id, System.currentTimeMillis() + 500);
+        pvpManager.tagCombatUntil(id, now[0] + 500);
         assertTrue(pvpManager.isInCombat(player));
         assertEquals(1, pvpManager.getCombatRemainingSeconds(player));
 
-        pvpManager.tagCombatUntil(id, System.currentTimeMillis() - 1);
+        // advance the controlled clock past the deadline
+        now[0] += 1_000;
         assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
+        assertFalse(pvpManager.isInCombat(player));
     }
 }
