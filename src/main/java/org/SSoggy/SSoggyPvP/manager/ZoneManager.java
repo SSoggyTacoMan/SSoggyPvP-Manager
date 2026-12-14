@@ -178,32 +178,45 @@ public class ZoneManager {
 
     // zones.yml i/o
 
-    public void loadZones() {
+    /**
+     * Reads and parses zones.yml without mutating live state. Safe to call off the main thread.
+     * Returns null when the file is missing or unreadable/corrupt (live zones stay unchanged).
+     */
+    public Map<String, PvPZone> readZonesFromDisk() {
         ConfigurationSection section = YamlUtil.loadSection(plugin.getDataFolder(), "zones.yml",
                 "zones", plugin.getLogger());
-        if (section == null) return;
+        if (section == null) return null;
 
-        int loadedCount;
+        Map<String, PvPZone> loaded = new LinkedHashMap<>();
+        for (String key : section.getKeys(false)) {
+            ConfigurationSection zoneSection = section.getConfigurationSection(key);
+            if (zoneSection == null) continue;
+            loaded.put(key.toLowerCase(), new PvPZone(
+                    zoneSection.getString("name", key),
+                    zoneSection.getString("world", "world"),
+                    new PvPZone.Corners(
+                            zoneSection.getInt("x1"), zoneSection.getInt("y1"), zoneSection.getInt("z1"),
+                            zoneSection.getInt("x2"), zoneSection.getInt("y2"), zoneSection.getInt("z2"))
+            ));
+        }
+        return loaded;
+    }
+
+    /** Applies a previously parsed zones snapshot on the main thread (no file I/O). */
+    public void applyLoadedZones(Map<String, PvPZone> loadedZones) {
+        if (loadedZones == null) return;
         synchronized (saveLock) {
             // clear existing zones to remove any deleted from zones.yml
             zones.clear();
-            
-            for (String key : section.getKeys(false)) {
-                ConfigurationSection zoneSection = section.getConfigurationSection(key);
-                if (zoneSection == null) continue;
-                zones.put(key.toLowerCase(), new PvPZone(
-                        zoneSection.getString("name", key),
-                        zoneSection.getString("world", "world"),
-                        new PvPZone.Corners(
-                                zoneSection.getInt("x1"), zoneSection.getInt("y1"), zoneSection.getInt("z1"),
-                                zoneSection.getInt("x2"), zoneSection.getInt("y2"), zoneSection.getInt("z2"))
-                ));
-            }
-            loadedCount = zones.size();
+            zones.putAll(loadedZones);
             zoneList = List.copyOf(zones.values());
             clearZoneCache(); // clear cache when zones are reloaded
         }
-        plugin.getLogger().log(Level.INFO, "Loaded {0} PvP zone(s).", loadedCount);
+        plugin.getLogger().log(Level.INFO, "Loaded {0} PvP zone(s).", loadedZones.size());
+    }
+
+    public void loadZones() {
+        applyLoadedZones(readZonesFromDisk());
     }
 
     public void saveZones() {

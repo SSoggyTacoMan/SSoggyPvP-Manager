@@ -251,8 +251,22 @@ public class PvPAdminCommand implements TabExecutor {
     }
 
     private void handleReload(CommandSender sender) {
-        plugin.reloadPluginConfig();
-        MessageUtil.send(sender, "&aConfiguration reloaded!");
+        boolean started = plugin.reloadPluginConfigAsync(success -> {
+            if (success) {
+                MessageUtil.send(sender, ConfigUtil.getMessage(plugin.getConfig(), "messages.reload-success",
+                        "&aConfiguration reloaded!"));
+            } else {
+                MessageUtil.send(sender, ConfigUtil.getMessage(plugin.getConfig(), "messages.reload-failed",
+                        "&cConfiguration reload failed; check console for details."));
+            }
+        });
+        if (started) {
+            MessageUtil.send(sender, ConfigUtil.getMessage(plugin.getConfig(), "messages.reload-started",
+                    "&7Reloading configuration..."));
+        } else {
+            MessageUtil.send(sender, ConfigUtil.getMessage(plugin.getConfig(), "messages.reload-busy",
+                    "&eA configuration reload is already in progress."));
+        }
     }
 
     private void sendHelp(CommandSender sender) {

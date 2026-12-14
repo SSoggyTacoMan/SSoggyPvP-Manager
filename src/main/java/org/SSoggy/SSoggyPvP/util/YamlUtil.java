@@ -31,6 +31,21 @@ public final class YamlUtil {
         return null;
     }
 
+    /**
+     * Loads a YAML config file safely, returning null (and logging a warning) when missing,
+     * unreadable or corrupt. Has no Bukkit server calls, so it can run off the main thread.
+     */
+    public static YamlConfiguration loadConfig(File dataFolder, String filename, Logger logger) {
+        Logger effectiveLogger = logger != null ? logger : LOGGER;
+        File file = getSafeFile(dataFolder, filename);
+        if (file == null) {
+            effectiveLogger.log(Level.WARNING, "Blocked potential path traversal attempt: {0}", filename);
+            return null;
+        }
+        if (!file.exists()) return null;
+        return loadYaml(file, filename, effectiveLogger);
+    }
+
     public static ConfigurationSection loadSection(File dataFolder, String filename, String sectionKey) {
         return loadSection(dataFolder, filename, sectionKey, LOGGER);
     }

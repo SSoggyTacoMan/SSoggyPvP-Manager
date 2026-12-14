@@ -2,6 +2,7 @@ package org.SSoggy.SSoggyPvP.command;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -63,7 +64,7 @@ class PvPAdminCommandTest {
 
         assertTrue(result);
         verify(sender).sendMessage(contains("don't have permission"));
-        verify(plugin, never()).reloadPluginConfig();
+        verify(plugin, never()).reloadPluginConfigAsync(any());
     }
 
     @Test
@@ -203,6 +204,42 @@ class PvPAdminCommandTest {
         command.onCommand(sender, null, "pvpadmin", new String[]{"player", "Ghost", "info"});
 
         verify(sender).sendMessage(contains("has never joined"));
+    }
+
+    @Test
+    void testReloadStartsAsyncAndReportsStartedThenSuccess() {
+        @SuppressWarnings("unchecked")
+        Consumer<Boolean>[] callback = new Consumer[1];
+        when(plugin.reloadPluginConfigAsync(any())).thenAnswer(invocation -> {
+            callback[0] = invocation.getArgument(0);
+            return true;
+        });
+
+        command.onCommand(sender, null, "pvpadmin", new String[]{"reload"});
+
+        verify(plugin).reloadPluginConfigAsync(any());
+        verify(sender).sendMessage(contains("Reloading configuration"));
+        verify(sender, never()).sendMessage(contains("reloaded!"));
+        assertNotNull(callback[0]);
+        callback[0].accept(true);
+        verify(sender).sendMessage(contains("Configuration reloaded!"));
+    }
+
+    @Test
+    void testReloadFailureAndBusyMessages() {
+        @SuppressWarnings("unchecked")
+        Consumer<Boolean>[] callback = new Consumer[1];
+        when(plugin.reloadPluginConfigAsync(any())).thenAnswer(invocation -> {
+            callback[0] = invocation.getArgument(0);
+            return true;
+        });
+        command.onCommand(sender, null, "pvpadmin", new String[]{"reload"});
+        callback[0].accept(false);
+        verify(sender).sendMessage(contains("reload failed"));
+
+        when(plugin.reloadPluginConfigAsync(any())).thenReturn(false);
+        command.onCommand(sender, null, "pvpadmin", new String[]{"reload"});
+        verify(sender).sendMessage(contains("already in progress"));
     }
 
     @Test

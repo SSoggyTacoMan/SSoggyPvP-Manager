@@ -32,6 +32,10 @@ shipped config.
 | `messages.pvp-already-forced` | `"&7PvP is already &cforced on &7for you right now."` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
 | `messages.in-combat` | `"&c&l⚔ &cYou are in combat! You can't disable PvP for &f%time%&c."` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
 | `messages.no-permission` | `"&4&l✘ &cYou don't have permission to do that!"` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
+| `messages.reload-started` | `"&7Reloading configuration..."` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
+| `messages.reload-success` | `"&aConfiguration reloaded!"` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
+| `messages.reload-failed` | `"&cConfiguration reload failed; check console for details."` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
+| `messages.reload-busy` | `"&eA configuration reload is already in progress."` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
 | `messages.update-available` | `"&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)"` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
 | `messages.wand-received` | `"&eYou received the zone selection wand!"` | Zone wand + zone enter/leave |
 | `messages.wand-pos1` | `"&ePosition 1 &7set to &f(%x%, %y%, %z%)"` | Messages (& color codes work) Placeholders: %time%  - formatted remaining/total time (e.g. "1h 20m 5s") %x% %y% %z% - block coordinates (wand position messages) |
@@ -154,7 +158,10 @@ or nested placeholders.
 
 ## Reloading and safety
 
-Apply edits with `/pvpadmin reload`. Startup, shutdown and an explicit admin reload
-read/write YAML synchronously; routine runtime saves (auto-save, quit save, zone
-create/delete) run asynchronously off the main thread. See
-[Known Limitations](known-limitations) for details.
+Apply edits with `/pvpadmin reload`. The reload command migrates/reads `config.yml`
+and reads `zones.yml` on an async worker thread (including any timestamped migration
+backup), then applies the parsed values and refreshes managers/listeners on the main
+thread; concurrent reload requests receive the busy message. Startup and shutdown still
+perform YAML I/O because config must be loaded before enable and data flushed on
+disable. Routine runtime saves (auto-save, deferred quit save, zone create/delete) run
+asynchronously off the main thread. See [Known Limitations](known-limitations).

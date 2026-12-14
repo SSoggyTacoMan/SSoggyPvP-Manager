@@ -64,8 +64,10 @@ reminders.
 
 ## Do I need to restart the server after config edits?
 
-Usually no: run `/pvpadmin reload`. If the file is malformed YAML, migration/loading logs
-a warning and leaves the file untouched; fix the YAML and reload/restart.
+Usually no: run `/pvpadmin reload`. The command reads/migrates config and zones files off
+the main thread and reports started/success/failure messages when done. If the file is
+malformed YAML, migration/loading logs a warning and leaves the active config and file
+untouched; fix the YAML and reload/restart.
 
 ## What happens to my old config.yml?
 
@@ -98,7 +100,7 @@ see the repository commit history and `README.md` AI-use disclosure.
 See [Known Limitations](known-limitations) and the [Edge-Case Matrix](edge-cases).
 Common ones: environmental lava/fire ticks are not attributed to a player; zone boss
 bars clear on next move if an admin deletes a zone while someone stands still inside;
-startup/reload/shutdown do synchronous YAML I/O while routine runtime saves are async;
+startup/shutdown perform synchronous YAML I/O while `/pvpadmin reload` and routine runtime saves are async;
 no Fabric/Forge version.
 
 ## How can I run the tests or a manual server test?

@@ -1,9 +1,15 @@
 package org.SSoggy.SSoggyPvP;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import org.SSoggy.SSoggyPvP.model.PvPZone;
 
 import org.SSoggy.SSoggyPvP.command.PvPAdminCommand;
 import org.SSoggy.SSoggyPvP.command.PvPCommand;
@@ -18,6 +24,7 @@ import org.SSoggy.SSoggyPvP.manager.PvPManager;
 import org.SSoggy.SSoggyPvP.manager.ScoreboardManager;
 import org.SSoggy.SSoggyPvP.manager.ZoneManager;
 import org.SSoggy.SSoggyPvP.util.UpdateChecker;
+import org.SSoggy.SSoggyPvP.util.YamlUtil;
 
 public class PvPTogglePlugin extends JavaPlugin {
 
@@ -33,6 +40,8 @@ public class PvPTogglePlugin extends JavaPlugin {
     private DeathListener deathListener;
     private MenuListener menuListener;
     private UpdateChecker updateChecker;
+    private volatile FileConfiguration activeConfig;
+    private final AtomicBoolean reloadInProgress = new AtomicBoolean(false);
 
     @Override
     public void onEnable() {
@@ -48,6 +57,9 @@ public class PvPTogglePlugin extends JavaPlugin {
 
         saveDefaultConfig();
         ConfigMigrator.migrate(getDataFolder(), "config.yml", getLogger());
+        // Keep the active config in our own volatile reference so an async reload can
+        // swap in a config parsed off the main thread without calling JavaPlugin.reloadConfig().
+        activeConfig = super.getConfig();
 
         pvpManager      = new PvPManager(this);
         zoneManager     = new ZoneManager(this);
@@ -97,6 +109,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         if (menuListener != null) menuListener.stopRefreshTask();
         if (scoreboardManager != null) scoreboardManager.stop();
         if (updateChecker != null) updateChecker.stop();
+        reloadInProgress.set(false);
 
         // sync saves on shutdown so data is persisted
         // async saves are fine during normal operation, but shutdown must finish writes
@@ -106,18 +119,87 @@ public class PvPTogglePlugin extends JavaPlugin {
         getLogger().info("PvPToggle disabled, data saved.");
     }
     
-    public void reloadPluginConfig() {
-        // if an admin dropped an old config back in place, migrate it before reloading
-        ConfigMigrator.migrate(getDataFolder(), "config.yml", getLogger());
-        reloadConfig();
+    @Override
+    public FileConfiguration getConfig() {
+        FileConfiguration config = activeConfig;
+        if (config != null) return config;
+        synchronized (this) {
+            if (activeConfig == null) activeConfig = super.getConfig();
+            return activeConfig;
+        }
+    }
 
-        // reload cached config values in managers and listeners
+    /**
+     * Reloads config.yml and zones.yml off the main thread: migration/backup, YAML parsing
+     * and zone-file reading all happen on an async worker. Only the in-memory swap and
+     * manager/listener refreshes are scheduled back on the main thread.
+     *
+     * @return false when a reload is already in progress
+     */
+    public boolean reloadPluginConfigAsync(Consumer<Boolean> onComplete) {
+        if (!reloadInProgress.compareAndSet(false, true)) return false;
+
+        getServer().getScheduler().runTaskAsynchronously(this, () -> {
+            FileConfiguration loadedConfig = null;
+            Map<String, PvPZone> loadedZones = null;
+            boolean failed = false;
+            try {
+                // if an admin dropped an old config back in place, migrate it off-thread too
+                ConfigMigrator.migrate(getDataFolder(), "config.yml", getLogger());
+                loadedConfig = YamlUtil.loadConfig(getDataFolder(), "config.yml", getLogger());
+                if (loadedConfig == null) {
+                    getLogger().warning("Config reload aborted: config.yml could not be loaded.");
+                    failed = true;
+                } else if (zoneManager != null) {
+                    loadedZones = zoneManager.readZonesFromDisk();
+                }
+            } catch (RuntimeException e) {
+                failed = true;
+                getLogger().log(Level.SEVERE, "Config reload failed while reading files", e);
+            }
+
+            final FileConfiguration configToApply = loadedConfig;
+            final Map<String, PvPZone> zonesToApply = loadedZones;
+            final boolean failedRead = failed;
+            try {
+                getServer().getScheduler().runTask(this, () -> {
+                    boolean success = !failedRead;
+                    try {
+                        if (success) {
+                            applyReloadedConfig(configToApply, zonesToApply);
+                        }
+                    } catch (RuntimeException e) {
+                        success = false;
+                        getLogger().log(Level.SEVERE, "Failed to apply reloaded configuration", e);
+                    } finally {
+                        reloadInProgress.set(false);
+                    }
+                    if (onComplete != null) {
+                        try {
+                            onComplete.accept(success);
+                        } catch (RuntimeException e) {
+                            getLogger().log(Level.WARNING, "Reload completion callback threw", e);
+                        }
+                    }
+                });
+            } catch (RuntimeException e) {
+                // plugin disabled while reload was pending
+                reloadInProgress.set(false);
+                getLogger().log(Level.WARNING, "Could not schedule config apply task: {0}", e.getMessage());
+            }
+        });
+        return true;
+    }
+
+    /** Main-thread part of reload: swap parsed config and refresh cached values. No file I/O. */
+    private void applyReloadedConfig(FileConfiguration loadedConfig, Map<String, PvPZone> loadedZones) {
+        activeConfig = loadedConfig;
         if (pvpManager != null)      pvpManager.loadConfigValues();
         if (playtimeManager != null) {
             playtimeManager.loadConfigValues();
             playtimeManager.restartTasks(); // pick up a changed save-interval
         }
-        if (zoneManager != null)     zoneManager.loadZones();
+        if (zoneManager != null && loadedZones != null) zoneManager.applyLoadedZones(loadedZones);
         if (scoreboardManager != null) scoreboardManager.loadConfigValues();
         if (combatListener != null)  combatListener.loadConfig();
         if (zoneListener != null)    zoneListener.loadConfig();

@@ -40,6 +40,10 @@ messages:
   pvp-already-forced: "&7PvP is already &cforced on &7for you right now."
   in-combat: "&c&l⚔ &cYou are in combat! You can't disable PvP for &f%time%&c."
   no-permission: "&4&l✘ &cYou don't have permission to do that!"
+  reload-started: "&7Reloading configuration..."
+  reload-success: "&aConfiguration reloaded!"
+  reload-failed: "&cConfiguration reload failed; check console for details."
+  reload-busy: "&eA configuration reload is already in progress."
   update-available: "&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)"
   # Zone wand + zone enter/leave
   wand-received: "&eYou received the zone selection wand!"

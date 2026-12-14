@@ -34,10 +34,13 @@ verification are listed in the manual harness (`tools/test-server/README.md`).
 
 ## Persistence and performance
 
-- **Startup, shutdown and `/pvpadmin reload` perform synchronous YAML I/O.** Startup
-  must load config/data before enabling; shutdown must flush data; explicit admin
-  reload is synchronous so it can report completion. Routine runtime saves (auto-save,
-  deferred quit save, zone create/delete) run asynchronously off the main thread.
+- **Startup and shutdown perform synchronous YAML I/O.** Startup must load config/data
+  before enabling; shutdown must flush data before the server stops. `/pvpadmin reload`
+  performs its file reading/migration (`config.yml` backup + parse, `zones.yml` read)
+  and backup writes asynchronously off the main thread, then swaps the parsed config
+  and refreshes managers/listeners on the main thread. A second reload request while one
+  is in flight is rejected with a busy message. Routine runtime saves (auto-save,
+  deferred quit save, zone create/delete) also run asynchronously off the main thread.
 - `playerdata.yml` with corrupt YAML is logged and left untouched (no crash, no
   overwrite); the plugin starts with no loaded player data until the file is fixed.
 - A quit save is batched/deferred by 3 seconds; a hard server crash inside that window

@@ -18,6 +18,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Creative/spectator participants ignored by combat listener; negative/NaN playtime settings sanitized
 - Explicit permission checks and permission-gated tab completion; player/world names sanitized against message formatting/placeholder injection
 - Wand selections and per-player runtime state cleared on quit; update checker task canceled on disable
+- `/pvpadmin reload` migrates/reads config and zones off the main thread and applies parsed values on the main thread (invalid YAML rejected safely; concurrent reload rejected)
 
 ## [2.3.0] - 2026-12-12
 
