@@ -24,7 +24,7 @@ Download the latest jar from [GitHub Releases]({{ site.github.repository_url }}/
 ```bash
 git clone {{ site.github.repository_url }}.git
 cd SSoggyPvP-Manager
-mvn clean package
+mvn verify
 ```
 
 The jar will be produced in `target/`, typically as `SSoggyPvP-Manager-<version>.jar`.
@@ -44,6 +44,7 @@ SSoggyPvP-Manager stores its data in the plugin directory:
 - `config.yml` for behavior and messages
 - `playerdata.yml` for player PvP state, playtime, and debt
 - `zones.yml` for forced PvP zone definitions
+- `backups/` for timestamped `config.yml` backups made before version migration
 
 ## First Validation
 
@@ -53,6 +54,7 @@ After startup, verify:
 2. `/pvp status` works for a player.
 3. `/pvpadmin reload` works for an admin.
 4. `/pvpadmin wand` gives the configured wand item.
+5. `config.yml` contains `config-version: 2` (or a backup/migration log explains an upgrade).
 
 ## Common Installation Mistakes
 

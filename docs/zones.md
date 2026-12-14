@@ -107,3 +107,4 @@ zone-bossbar:
 - Zone enforcement overrides player preference.
 - Zone state is persisted in `zones.yml`.
 - Zone creation fails if the selection is incomplete or spans different worlds.
+- If a zone is deleted/recreated while a player stands still inside it, protection updates immediately for logic; the zone boss bar and exit message clear on the player's next block move (see [Known Limitations](known-limitations)).

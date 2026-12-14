@@ -113,7 +113,7 @@ playtime:
   # Seconds of forced PvP per cycle
   forced-seconds: 1200
   # Alternative: seconds of forced PvP debt per minute of playtime (overrides forced-seconds).
-  # Set to -1 to disable and use forced-seconds/forced-minutes instead. 20 = 20s debt per minute played.
+  # Set to -1 to disable and use forced-seconds instead. 20 = 20s debt per minute played.
   debt-ratio-seconds-per-minute: -1
   # Maximum accumulated forced PvP debt in seconds (0 = unlimited)
   max-debt-seconds: 0

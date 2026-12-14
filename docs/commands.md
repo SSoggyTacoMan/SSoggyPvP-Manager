@@ -4,6 +4,8 @@ title: Commands Reference
 description: Complete list of player and admin commands for SSoggyPvP-Manager
 ---
 
+All commands check their permission explicitly (including tab completion), and tab completion never exposes player/zone lists to non-admins.
+
 ## Player Commands
 
 ### `/pvp`
@@ -170,4 +172,4 @@ Reload `config.yml` from disk.
 | ---------- | ----------- | ------- |
 | `pvptoggle.use` | Use `/pvp` commands | true |
 | `pvptoggle.admin` | Use `/pvpadmin` commands | op |
-| `pvptoggle.bypass` | Ignore playtime-based forced PvP | op |
+| `pvptoggle.bypass` | Ignore playtime-based forced PvP debt (zones still apply) | op |

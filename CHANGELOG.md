@@ -4,6 +4,21 @@ All notable changes to SSoggyPvP-Manager are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased hardening]
+
+### Added
+- `config-version: 2` with line-preserving migration, timestamped backups and `[ConfigMigration]` logs; historical config fixtures covered by tests
+- Pure clock-injected `PlaytimeDebtEngine` plus JUnit/Mockito/MockBukkit tests for debt, zones, persistence, permissions, edge cases and config sanitization
+- Edge-case matrix (`docs/edge-cases.md`), upgrade notes, known limitations, generated config reference (CI-checked)
+- Java 17/21 CI matrix, reproducible build timestamp, release SHA-256 attachment and draft Modrinth/Hangar listings
+- Disposable Paper manual test harness in `tools/test-server/`
+
+### Fixed
+- Forced-PvP death announcement now fires for environmental/no-killer deaths without touching drops/keepInventory
+- Creative/spectator participants ignored by combat listener; negative/NaN playtime settings sanitized
+- Explicit permission checks and permission-gated tab completion; player/world names sanitized against message formatting/placeholder injection
+- Wand selections and per-player runtime state cleared on quit; update checker task canceled on disable
+
 ## [2.3.0] - 2026-12-12
 
 ### Fixed

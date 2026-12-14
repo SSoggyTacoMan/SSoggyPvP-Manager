@@ -27,7 +27,7 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 **Playtime Debt System**
 - Every X minutes of playtime triggers a forced PvP period
 - Configurable cycle length, debt per cycle, per-minute debt ratio, max debt cap, and a new-player grace period
-- Debt only counts down when 2+ players are online (configurable)
+- Debt countdown is configurable with `solo-forced` (default pauses while alone); playtime accumulation with `solo-accumulate`
 - Logging out does not clear debt
 - Boss bar + action bar countdown, optional chat reminders, and sounds while forced
 - Bypass permission for staff/VIPs
@@ -41,10 +41,11 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 - **Java:** 17 or newer
 
 **Highly Configurable**
-- Every message customizable with `&` color codes and `%time%` placeholders
+- Every message customizable with `&` color codes and placeholders; dynamic names are sanitized against formatting/placeholder injection
 - Configurable sounds for toggles, zone enter/exit, and debt start/end
 - Boss bar color, style, and title
 - Auto-save interval and debug mode
+- Versioned `config.yml` (`config-version: 2`) with timestamped backups and logged legacy-key migration
 
 ## Quick Start
 
@@ -62,7 +63,7 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 - `/pvp off` — disable PvP (blocked while forced)
 - `/pvp toggle` — flip your PvP state
 - `/pvp status` — current state, debt, playtime, next forced cycle
-- `/pvp menu` — clickable GUI with live toggle and status
+- `/pvp menu` (alias `/pvp gui`) — clickable GUI with live toggle and status
 - `/pvp board` — toggle the scoreboard sidebar
 
 ### Admins
@@ -81,9 +82,9 @@ A powerful and flexible PvP management plugin for Minecraft servers. Give player
 
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `pvptoggle.use` | Use `/pvp` commands | everyone |
+| `pvptoggle.use` | Use `/pvp` commands | everyone (`true`) |
 | `pvptoggle.admin` | Use `/pvpadmin` commands | op |
-| `pvptoggle.bypass` | Skip playtime debt | op |
+| `pvptoggle.bypass` | Skip playtime debt (zones still apply) | op |
 
 ---
 
@@ -111,9 +112,22 @@ Player data and zones are stored in YAML files with automatic saving:
 
 - Every 5 minutes (configurable via `save-interval`)
 - On player logout
-- On server shutdown
+- On server shutdown (synchronously)
+- Config backups before migration live in `plugins/SSoggyPvP-Manager/backups/`
 
 ---
+
+## Upgrade and Known Limitations
+
+- Config migration details: `docs/upgrade.md` (legacy keys mapped, backup written first, `pvp-force-timer` debt mode preserved with warning)
+- Known limitations: `docs/known-limitations.md`
+- Full generated config reference: `docs/configuration.md` / the documentation wiki
+
+## AI-use disclosure
+
+Earlier 2.3.0 feature stacks were generated with Mistral Vibe; later config migration,
+tests, documentation and hardening changes were made with an AI coding-agent assistant.
+The maintainer reviews changes and CI runs `mvn verify`; see commit history for details.
 
 ## Support
 
