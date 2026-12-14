@@ -121,7 +121,8 @@ public class PvPManager {
     // playerdata.yml i/o
 
     public void loadData() {
-        ConfigurationSection players = YamlUtil.loadSection(plugin.getDataFolder(), "playerdata.yml", "players");
+        ConfigurationSection players = YamlUtil.loadSection(plugin.getDataFolder(), "playerdata.yml",
+                "players", plugin.getLogger());
         if (players == null) return;
 
         for (String uuidStr : players.getKeys(false)) {

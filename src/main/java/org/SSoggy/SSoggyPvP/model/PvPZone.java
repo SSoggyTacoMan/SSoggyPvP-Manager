@@ -27,17 +27,27 @@ public class PvPZone {
         this.z2 = Math.max(corners.z1(), corners.z2());
     }
 
+    /** Pure containment check: inclusive on all edges/corners and world-name matched. */
+    public boolean contains(String world, int x, int y, int z) {
+        if (world == null || !world.equals(worldName)) return false;
+        return x >= x1 && x <= x2
+            && y >= y1 && y <= y2
+            && z >= z1 && z <= z2;
+    }
+
     public boolean contains(Location location) {
         if (location == null) return false;
         World world = location.getWorld();
         if (world == null) return false;
-        if (!world.getName().equals(worldName)) return false;
-        int x = location.getBlockX();
-        int y = location.getBlockY();
-        int z = location.getBlockZ();
-        return x >= x1 && x <= x2
-            && y >= y1 && y <= y2
-            && z >= z1 && z <= z2;
+        return contains(world.getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    /** True when the two zones share at least one block in the same world. */
+    public boolean overlaps(PvPZone other) {
+        if (other == null || !worldName.equals(other.worldName)) return false;
+        return x1 <= other.x2 && x2 >= other.x1
+            && y1 <= other.y2 && y2 >= other.y1
+            && z1 <= other.z2 && z2 >= other.z1;
     }
 
     public String getName()      { return name; }

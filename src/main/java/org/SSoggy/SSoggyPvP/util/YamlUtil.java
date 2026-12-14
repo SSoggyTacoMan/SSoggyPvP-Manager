@@ -2,7 +2,9 @@ package org.SSoggy.SSoggyPvP.util;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Path;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,9 +32,15 @@ public final class YamlUtil {
     }
 
     public static ConfigurationSection loadSection(File dataFolder, String filename, String sectionKey) {
+        return loadSection(dataFolder, filename, sectionKey, LOGGER);
+    }
+
+    public static ConfigurationSection loadSection(File dataFolder, String filename, String sectionKey,
+                                                   Logger logger) {
+        Logger effectiveLogger = logger != null ? logger : LOGGER;
         File file = getSafeFile(dataFolder, filename);
         if (file == null) {
-            LOGGER.log(Level.WARNING, "Blocked potential path traversal attempt: {0}", filename);
+            effectiveLogger.log(Level.WARNING, "Blocked potential path traversal attempt: {0}", filename);
             return null;
         }
 
@@ -41,19 +49,32 @@ public final class YamlUtil {
             return null;
         }
 
-        YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration config = loadYaml(file, filename, effectiveLogger);
+        if (config == null) return null; // corrupt/unreadable file is left untouched
         ConfigurationSection section = config.getConfigurationSection(sectionKey);
-        
+
         if (section == null) {
             // file exists but section is missing - log for debugging
-            LOGGER.log(
-                Level.FINE, 
-                "Configuration section ''{0}'' not found in {1}", 
+            effectiveLogger.log(
+                Level.FINE,
+                "Configuration section ''{0}'' not found in {1}",
                 new Object[]{sectionKey, filename}
             );
         }
-        
+
         return section;
+    }
+
+    private static YamlConfiguration loadYaml(File file, String filename, Logger logger) {
+        YamlConfiguration config = new YamlConfiguration();
+        try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            config.load(reader);
+            return config;
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "Failed to load {0}: {1}; file left untouched",
+                    new Object[]{filename, e.getMessage()});
+            return null;
+        }
     }
 
     public static void saveConfig(YamlConfiguration config, File dataFolder, String filename, 

@@ -153,6 +153,26 @@ class ZoneManagerTest {
     }
 
     @Test
+    void testOverlappingZonesContainSharedBlockAndFirstZoneWinsLookup() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+
+        UUID playerId = UUID.randomUUID();
+        zoneManager.setPosition(playerId, 0, new Location(world, 0, 0, 0));
+        zoneManager.setPosition(playerId, 1, new Location(world, 20, 20, 20));
+        assertTrue(zoneManager.createZone("first", playerId));
+        zoneManager.setPosition(playerId, 0, new Location(world, 10, 10, 10));
+        zoneManager.setPosition(playerId, 1, new Location(world, 30, 30, 30));
+        assertTrue(zoneManager.createZone("second", playerId));
+
+        Location shared = new Location(world, 15, 15, 15);
+        assertTrue(zoneManager.isInForcedPvPZone(shared));
+        assertEquals("first", zoneManager.getZoneAt(shared).getName());
+        assertTrue(zoneManager.getZone("first").overlaps(zoneManager.getZone("second")));
+        assertTrue(zoneManager.isInForcedPvPZone(new Location(world, 25, 25, 25)));
+    }
+
+    @Test
     void testIsInForcedPvPZone_DifferentWorld() {
         World world1 = mock(World.class, "world1");
         when(world1.getName()).thenReturn("world");

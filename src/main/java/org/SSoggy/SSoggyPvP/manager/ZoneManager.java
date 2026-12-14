@@ -179,7 +179,8 @@ public class ZoneManager {
     // zones.yml i/o
 
     public void loadZones() {
-        ConfigurationSection section = YamlUtil.loadSection(plugin.getDataFolder(), "zones.yml", "zones");
+        ConfigurationSection section = YamlUtil.loadSection(plugin.getDataFolder(), "zones.yml",
+                "zones", plugin.getLogger());
         if (section == null) return;
 
         int loadedCount;

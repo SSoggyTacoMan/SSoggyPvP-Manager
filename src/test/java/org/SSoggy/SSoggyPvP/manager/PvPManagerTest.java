@@ -100,4 +100,41 @@ class PvPManagerTest {
         pvpManager.clearCombatTag(id);
         assertFalse(pvpManager.isInCombat(player));
     }
+
+    @Test
+    void testSaveLoadRoundTripPreservesAllPlayerFields() {
+        UUID id = UUID.randomUUID();
+        PlayerData data = pvpManager.getPlayerData(id);
+        data.setPvpEnabled(true);
+        data.setTotalPlaytimeSeconds(4321);
+        data.setProcessedCycles(3);
+        data.setPvpDebtSeconds(789);
+        data.setScoreboardEnabled(true);
+
+        pvpManager.saveData();
+
+        PvPManager loaded = new PvPManager(plugin);
+        loaded.loadData();
+        PlayerData roundTripped = loaded.getAllPlayerData().get(id);
+        assertNotNull(roundTripped);
+        assertTrue(roundTripped.isPvpEnabled());
+        assertEquals(4321, roundTripped.getTotalPlaytimeSeconds());
+        assertEquals(3, roundTripped.getProcessedCycles());
+        assertEquals(789, roundTripped.getPvpDebtSeconds());
+        assertTrue(roundTripped.isScoreboardEnabled());
+    }
+
+    @Test
+    void testCorruptedPlayerDataFileDoesNotCrashOrOverwrite() throws IOException {
+        File dataFile = new File(tempDir, "playerdata.yml");
+        String broken = "players:\n  bad: [unclosed\n";
+        Files.writeString(dataFile.toPath(), broken);
+
+        PvPManager loaded = new PvPManager(plugin);
+        assertDoesNotThrow(loaded::loadData);
+        assertEquals(0, loaded.getAllPlayerData().size());
+        assertEquals(broken, Files.readString(dataFile.toPath()), "corrupt file must be left untouched");
+        verify(logger).log(eq(java.util.logging.Level.WARNING),
+                eq("Failed to load {0}: {1}; file left untouched"), any(Object[].class));
+    }
 }
