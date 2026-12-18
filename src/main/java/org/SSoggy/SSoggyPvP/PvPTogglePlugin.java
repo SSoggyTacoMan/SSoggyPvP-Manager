@@ -35,6 +35,7 @@ public class PvPTogglePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         String version = getDescription().getVersion();
+        SentrySupport.init(getLogger(), version);
         getServer().getConsoleSender().sendMessage("");
         getServer().getConsoleSender().sendMessage("§b ____       _            ____       ____");
         getServer().getConsoleSender().sendMessage("§b|  _ \\ ___ | | __ _ _ __|  _ \\__   _|  _ \\");
@@ -100,6 +101,7 @@ public class PvPTogglePlugin extends JavaPlugin {
         if (zoneManager != null) zoneManager.saveZones();
 
         getLogger().info("PvPToggle disabled, data saved.");
+        SentrySupport.close();
     }
     
     public void reloadPluginConfig() {
