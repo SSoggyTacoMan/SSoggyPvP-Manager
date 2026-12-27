@@ -1,76 +1,49 @@
 ---
 layout: default
 title: Troubleshooting
-description: Diagnose common SSoggyPvP-Manager setup and behavior issues
+description: Fix common problems with SSoggyPvP-Manager
 ---
 
-## Plugin Does Not Load
+## The plugin does not load
 
-Check the following first:
+- Check that you run Paper, Purpur or Spigot 1.20.1 or newer, with the [Java version it needs](installation).
+- Look for the first error that mentions SSoggyPvP-Manager in `logs/latest.log`.
+- If the console says PolarPvP-Manager is still installed, delete that jar. Both plugins use the same commands.
 
-- server is running Java 17+
-- server jar is Bukkit-compatible
-- jar is in the correct `plugins/` directory
-- no startup errors appear in console
+## A player cannot turn PvP off
 
-## Player Cannot Toggle PvP
+Ask them to run `/pvp status`. It shows whether a zone or playtime debt forces PvP, or whether they are still in combat.
 
-Possible causes:
+## Players cannot hurt each other
 
-- missing `pvptoggle.use`
-- player is inside a forced PvP zone
-- player has active playtime debt
+Both need PvP on. If both do, check whether another plugin (such as WorldGuard), `pvp=false` in `server.properties` or a team without friendly fire blocks it.
 
-Validation steps:
+## Playtime debt does nothing for me
 
-```bash
-/pvp status
-/pvpadmin player Steve info
-```
+Operators have `pvptoggle.bypass`. Test with a normal account, or take the permission away from yourself with your permissions plugin.
 
-## Zone Will Not Create
+## Debt does not count down
 
-Common reasons:
+Debt counts down only while at least `playtime.min-players` (2) players are online. Set `playtime.solo-forced: true` to change that. It also pauses in `disabled-worlds` and, with `afk-minutes`, for AFK players.
 
-- selection was not fully set
-- both corners are not in the same world
-- a zone with that name already exists
-- the name contains characters other than letters, digits, `-` or `_` (max 32 chars)
+## A zone cannot be created
 
-Useful commands:
+- Select both corners first, in the same world.
+- Use only letters, digits, `-` and `_` in the name.
+- Check `/pvpadmin zone list` for a zone with the same name.
 
-```bash
-/pvpadmin wand
-/pvpadmin zone list
-/pvpadmin zone info arena
-```
+## The wand does nothing
 
-## Config Changes Do Not Apply
+Wands from version 2.2 and older no longer work. Get a new one with `/pvpadmin wand`. You also need `pvptoggle.admin`.
 
-Reload the plugin after edits:
+## The sidebar does not show, or name colors disappeared
 
-```bash
-/pvpadmin reload
-```
+See [Sidebar and other plugins](configuration#sidebar-and-other-plugins).
 
-If behavior still looks wrong, restart the server and verify the config syntax.
+## There is a file ending in .broken
 
-## Debt Does Not Seem to Count Down
+`playerdata.yml` or `zones.yml` could not be read, usually because of a typo. The plugin kept a copy before starting over. Stop the server, fix the copy, rename it back and start the server.
 
-The playtime debt system only counts down while 2 or more players are online. That is intentional.
+## Still stuck?
 
-## Enable Debug Logging
-
-For deeper diagnosis:
-
-```yaml
-debug: true
-```
-
-Then run:
-
-```bash
-/pvpadmin reload
-```
-
-Check console output, then disable debug mode again when finished.
+Set `debug: true`, run `/pvpadmin reload`, and make it happen again. Then [open an issue]({{ site.github.repository_url }}/issues) with the log. Turn debug off afterwards, because it writes a line for every check.

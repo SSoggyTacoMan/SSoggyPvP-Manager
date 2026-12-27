@@ -1,109 +1,46 @@
 ---
 layout: default
-title: Zone Management
-description: Create and manage forced PvP regions with the zone selector wand
+title: Zones
+description: Create and manage forced PvP zones
 ---
 
-Forced PvP zones are rectangular regions where players cannot disable PvP, even if their manual toggle is off.
+PvP is always on inside a zone, whatever the player's own toggle says. Zones are boxes in one world.
 
-## Use Cases
-
-- Arenas
-- Dungeons
-- Event areas
-- High-value resource zones
-- Spawn-adjacent combat rings
-
-## How Zone Selection Works
-
-Admins create zones with a configurable wand item.
-
-Default wand material and name:
-
-```yaml
-zone-wand-material: BLAZE_ROD
-zone-wand-name: "&ePvP Zone Selector"
-```
-
-The wand sets two corners:
-
-- Left click: position 1
-- Right click: position 2
-
-Both corners must be in the same world. Zone names may contain 1-32 letters, digits, `-` and `_`.
-
-## Creating a Zone
+## Create a zone
 
 1. Run `/pvpadmin wand`.
-2. Left click the first corner block.
-3. Right click the opposite corner block.
-4. Run `/pvpadmin zone create <name>`.
+2. Left click one corner block and right click the opposite one. A particle outline shows the selected box while you hold the wand.
+3. Run `/pvpadmin zone create <name>`.
 
-The selection is cleared after a successful create, so you can immediately select a new zone.
+The two corners also set the zone's height. To cover everything from bedrock to the sky, click one low and one high block, or edit `y1` and `y2` in `zones.yml` afterwards.
 
-While holding the wand with both corners selected, you see a live particle outline of the selection:
+## Manage zones
 
-```yaml
-zone-preview:
-  enabled: true
-  particle: FLAME
-  max-points-per-edge: 20
 ```
-
-Example:
-
-```bash
-/pvpadmin wand
-/pvpadmin zone create arena
-```
-
-## Inspecting and Removing Zones
-
-```bash
 /pvpadmin zone list
 /pvpadmin zone info arena
 /pvpadmin zone delete arena
 ```
 
-## Zone Messages
-
-The plugin supports forced-zone messaging through config keys such as:
+## Edit zones.yml
 
 ```yaml
-messages:
-  pvp-forced-zone: "&4&lWarning: forced PvP zone."
-  zone-enter: "&c&l⚔ You entered a forced PvP zone!"
-  zone-exit: "&a&l✓ You left the forced PvP zone."
+zones:
+  arena:
+    name: arena
+    world: world
+    x1: 100
+    y1: -64
+    z1: 100
+    x2: 200
+    y2: 320
+    z2: 200
 ```
 
-Enter/exit can also play configurable sounds:
+Run `/pvpadmin reload` after editing. A zone that misses its world or a coordinate is skipped with a warning in the console. If the file cannot be read at all, the zones that were loaded stay active and a copy of the file is kept next to it.
 
-```yaml
-sounds:
-  zone-enter: ENTITY_ENDER_DRAGON_GROWL
-  zone-exit: ENTITY_PLAYER_LEVELUP
-```
+## What players see
 
-Exit notifications are rate-limited with:
+Entering a zone shows a message, a title, a sound and a boss bar. Leaving shows a message and plays a sound. This also works after teleporting, respawning or logging in, and when a zone appears around a player. See `zone-bossbar`, `titles`, `sounds`, `zone-exit-cooldowns` and `messages` in the [configuration](configuration).
 
-```yaml
-zone-exit-cooldowns:
-  chat: 3
-  actionbar: 0
-```
-
-While inside a zone, players also see a boss bar:
-
-```yaml
-zone-bossbar:
-  enabled: true
-  color: RED
-  style: SOLID
-  title: "&c&l⚔ FORCED PvP ZONE"
-```
-
-## Operational Notes
-
-- Zone enforcement overrides player preference.
-- Zone state is persisted in `zones.yml`.
-- Zone creation fails if the selection is incomplete or spans different worlds.
+A player who leaves a zone with PvP turned off can no longer be hurt by players, even right after a hit.

@@ -1,59 +1,37 @@
 ---
 layout: default
 title: FAQ
-description: Answers to common SSoggyPvP-Manager questions
+description: Short answers about SSoggyPvP-Manager
 ---
 
-## Does this plugin work on Paper?
+## Is there a Fabric, Forge or NeoForge version?
 
-Yes. The plugin targets Bukkit-compatible servers including Spigot, Paper, and Purpur.
+No. The plugin is built on the Bukkit API: its commands, events, menus, boss bars and scoreboards all come from there. Mod loaders don't have that API, so this would be a separate mod with little shared code, not a port. None is planned.
 
-## What version of Minecraft is supported?
+Hybrid servers that run Bukkit plugins next to mods (Mohist, Arclight and similar) might work, but nobody has tested them.
 
-The plugin is configured for Minecraft 1.20+.
+## Does it work on Folia?
 
-## Can players disable PvP anywhere?
+No. Folia runs different parts of the world at the same time, and this plugin expects a single main thread.
 
-No. Forced PvP zones and active playtime debt override the player's manual toggle. There is also a combat tag: after being hit by another player, `/pvp off` is blocked for `combat-tag.seconds` (default 10), so nobody can become immune mid-fight.
+## Do players need to install anything?
 
-## How do I create a PvP zone?
+No.
 
-Use:
+## What counts as an attack?
 
-```bash
-/pvpadmin wand
-/pvpadmin zone create <name>
-```
+Melee hits, arrows and other projectiles, pets, TNT, end crystals, and harmful splash and lingering potions. Helpful potions such as healing always work.
 
-You must select two corners in the same world first.
+Bed and respawn anchor explosions, lava and fire placed by a player are not blocked, because the server doesn't say who caused the damage.
 
-## How do I test the playtime system quickly?
+## Can players leave the server to avoid playtime debt?
 
-Grant yourself forced PvP debt directly (no waiting for a full cycle):
+No. Debt is saved and only counts down while they are online. Logging out does not end the combat tag early either.
 
-```bash
-/pvpadmin player YourName setdebt 20m
-```
+## Does pvptoggle.bypass protect me from PvP?
 
-Then check the result with `/pvp status`. Clear it again with `setdebt 0`.
+No. It only means playtime debt never forces your PvP on. Zones still apply.
 
-## Where is player data stored?
+## Which data does the plugin send?
 
-In the plugin directory:
-
-- `playerdata.yml`
-- `zones.yml`
-
-## What permission bypasses playtime debt?
-
-`pvptoggle.bypass`
-
-## Do I need to restart the server after config edits?
-
-Usually no. Use:
-
-```bash
-/pvpadmin reload
-```
-
-If you suspect a bad startup state or malformed config, restart the server as well.
+On startup it asks GitHub for the latest version number, unless `check-for-updates` is `false`. Error reports are sent only if you set the `SENTRY_DSN` environment variable to your own Sentry project.

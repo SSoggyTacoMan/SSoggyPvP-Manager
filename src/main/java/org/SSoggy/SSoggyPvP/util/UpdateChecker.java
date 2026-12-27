@@ -65,7 +65,7 @@ public class UpdateChecker implements Listener {
                 String current = plugin.getDescription().getVersion();
                 if (remote != null && isNewer(remote, current)) {
                     latestVersion = remote;
-                    plugin.getLogger().log(Level.WARNING, "Version {0} is available (you are on {1}): {2}",
+                    plugin.getLogger().log(Level.INFO, "Version {0} is available (you are on {1}): {2}",
                             new Object[]{remote, current, DOWNLOAD_URL});
                 }
             } catch (IOException | UncheckedIOException e) {

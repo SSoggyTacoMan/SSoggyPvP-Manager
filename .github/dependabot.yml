@@ -4,9 +4,16 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    groups:
+      maven:
+        patterns: [ "*" ]
+    ignore:
+      # deliberately old: building against it is what keeps the jar working on older servers
+      - dependency-name: "org.spigotmc:spigot-api"
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: [ "*" ]

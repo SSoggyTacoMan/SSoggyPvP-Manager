@@ -6,15 +6,11 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "**/*.txt"
-      - "**/*.log"
   # run on PRs to any branch so stacked PRs are all covered
   pull_request:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "**/*.txt"
-      - "**/*.log"
   workflow_dispatch:
 
 permissions:
@@ -26,19 +22,50 @@ concurrency:
 
 jobs:
   build:
-    name: Build and Test
+    name: Build and test (Java ${{ matrix.java }})
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [ 17, 21, 25 ]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: ${{ matrix.java }}
           cache: maven
+      - run: mvn -B clean verify
+      # the Java 17 build is the one that gets released
+      - if: matrix.java == 17
+        uses: actions/upload-artifact@v7
+        with:
+          name: plugin-jar
+          path: target/SSoggyPvP-Manager-*.jar
+          if-no-files-found: error
 
-      - name: Build and run tests
-        run: mvn -B clean package
+  boot:
+    name: Start on Paper ${{ matrix.minecraft }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { minecraft: 1.20.1, java: 17 }
+          - { minecraft: 1.20.4, java: 17 }
+          - { minecraft: 1.21.1, java: 21 }
+          - { minecraft: 1.21.11, java: 21 }
+          - { minecraft: 26.1.2, java: 25 }
+          - { minecraft: 26.4.1, java: 25 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-jar
+          path: jar
+      - run: .github/scripts/boot-test.sh "${{ matrix.minecraft }}" jar/SSoggyPvP-Manager-*.jar

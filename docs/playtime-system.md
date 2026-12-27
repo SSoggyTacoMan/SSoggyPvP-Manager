@@ -1,98 +1,80 @@
 ---
 layout: default
-title: Playtime System
-description: Understand how playtime debt forces PvP after configured playtime cycles
+title: Playtime debt
+description: How playing adds forced PvP time, and how to tune it
 ---
 
-SSoggyPvP-Manager can force players into PvP after they accumulate a configured amount of playtime.
+Playtime debt keeps players from sitting out PvP forever. With the default settings, every 60 minutes played adds 20 minutes during which their PvP stays on. Turn the whole system off with `playtime.enabled: false`.
 
-## Configuration
+## How it works
+
+1. Playtime counts towards the current **cycle** (`minutes-per-cycle`).
+2. A finished cycle adds **debt** (`forced-seconds`).
+3. While a player has debt, PvP is on and `/pvp off` is refused.
+4. Debt counts down while the player is online with at least one other player. Logging out pauses it.
+
+Players with `pvptoggle.bypass` (operators by default) finish cycles but never get debt.
+
+## Settings
+
+| Setting under `playtime` | Default | What it does |
+| ------------------------ | ------- | ------------ |
+| `enabled` | `true` | Turns the system on or off. Existing debt is kept but forces nobody while off |
+| `disabled-worlds` | `[]` | Worlds where playtime does not count, and debt is paused and does not force PvP |
+| `minutes-per-cycle` | `60` | Playtime in one cycle |
+| `forced-seconds` | `1200` | Debt added per cycle |
+| `debt-ratio-seconds-per-minute` | `-1` | At `0` or higher, each cycle adds this many seconds per minute in the cycle instead of `forced-seconds` |
+| `max-debt-seconds` | `0` | Cycles never raise debt above this. `0` is no limit. Debt set by an admin may be higher |
+| `new-player-grace-minutes` | `0` | Cycles add no debt until a player has this much total playtime |
+| `min-players` | `2` | With fewer players online, the ones online count as alone |
+| `solo-accumulate` | `true` | Playtime counts while alone |
+| `solo-forced` | `false` | Debt counts down while alone |
+| `accumulate-while-forced` | `true` | Playtime counts towards the next cycle while a player has debt |
+| `afk-minutes` | `0` | Playtime and debt both pause when a player's camera has not moved for this long. `0` is off |
+| `kill-reduces-debt-seconds` | `0` | Debt removed for killing a player |
+| `death-reduces-debt-seconds` | `0` | Debt removed for being killed by a player |
+| `announce-debt` | `true` | Message, title and sound when debt starts or grows |
+| `actionbar-countdown` | `true` | Countdown above the hotbar |
+| `chat-reminder-interval` | `0` | Chat reminder every this many seconds. `0` is off |
+| `bossbar` | on | Countdown at the top of the screen: `enabled`, `color`, `style`, `title` |
+
+Changing `minutes-per-cycle` keeps each player's progress in the current cycle. Past playtime is never counted again.
+
+Configs from version 2.2 and older use `hours-per-cycle` and `forced-minutes`. They still work as long as the newer settings are not in the file.
+
+## Examples
+
+**One minute of PvP for every ten minutes played, at most half an hour saved up:**
 
 ```yaml
 playtime:
-  minutes-per-cycle: 60
-  hours-per-cycle: 1            # legacy fallback
-  forced-seconds: 1200
-  forced-minutes: 20           # legacy fallback
-  debt-ratio-seconds-per-minute: -1   # -1 = off; otherwise debt per cycle = minutes-per-cycle * ratio
-  max-debt-seconds: 0          # cap on accumulated debt (0 = unlimited)
-  new-player-grace-minutes: 0  # playtime grace period before debt can start (0 = off)
-  solo-accumulate: true
-  solo-forced: false
-  announce-debt: true          # chat message when debt starts/extends
-  actionbar-countdown: true    # per-second action bar countdown
-  chat-reminder-interval: 0   # chat reminder every X seconds while in debt (0 = off)
-  bossbar:
-    enabled: true
-    color: RED
-    style: SOLID
-    title: "&c&l⚔ Forced PvP &7— &f%time% &7remaining"
+  debt-ratio-seconds-per-minute: 6
+  max-debt-seconds: 1800
 ```
 
-With the default values:
-
-- each 60 minutes of playtime creates a cycle
-- each cycle adds 1200 seconds (20 minutes) of forced PvP debt
-
-## How It Works
-
-1. A player accumulates normal playtime while online. By default this happens even when alone; set `solo-accumulate: false` to require 2+ players online before playtime counts.
-2. When their total playtime crosses a configured cycle threshold (`minutes-per-cycle` or `hours-per-cycle`), the plugin records a processed cycle.
-3. The player gains forced PvP debt for that cycle. The debt per cycle comes from `forced-seconds` (or legacy `forced-minutes`), unless `debt-ratio-seconds-per-minute` is set, in which case debt = minutes-per-cycle × ratio.
-4. While debt is active, PvP cannot be turned off.
-5. Debt counts down according to the `solo-forced` configuration (by default, only when at least 2 players are online).
-6. Logging out does not clear debt.
-7. If `new-player-grace-minutes` is set, new players are protected: cycles that pass during the grace period add no debt.
-
-## Player Experience
-
-When debt is active:
-
-- `/pvp off` is blocked
-- the player sees the configured forced-playtime message
-- a boss bar at the top of the screen counts down the remaining time (configurable via `playtime.bossbar`)
-- an action bar shows the remaining time every second (disable with `actionbar-countdown: false`)
-- optionally, a chat reminder is sent every `chat-reminder-interval` seconds
-- `/pvp status` shows the remaining debt time
-
-Config message example:
+**Go easy on new players and reward fighting:**
 
 ```yaml
-messages:
-  pvp-forced-playtime: "&4&lForced PvP active! &f%time% &cremaining."
-  debt-started: "&c&l⚔ Forced PvP activated! &7Duration: &f%time%"
-  debt-reminder: "&c⚔ Forced PvP remaining: &f%time%"
+playtime:
+  new-player-grace-minutes: 300
+  kill-reduces-debt-seconds: 300
+  death-reduces-debt-seconds: 120
 ```
 
-## Bypass Behavior
+**Only count active play on a busy survival world:**
 
-Players with `pvptoggle.bypass` are exempt from playtime-based forced PvP.
-
-## Testing
-
-Grant debt directly instead of waiting for a full cycle:
-
-```bash
-/pvpadmin player Steve setdebt 20m
+```yaml
+playtime:
+  disabled-worlds: [lobby, creative]
+  min-players: 5
+  solo-accumulate: false
+  afk-minutes: 5
 ```
 
-Then verify the result with:
+## Try it out
 
-```bash
-/pvp status
+You don't have to wait an hour. Use an account without operator status and have a second player online:
+
 ```
-
-## Admin Inspection
-
-To inspect an affected player:
-
-```bash
-/pvpadmin player Steve info
-```
-
-To set or clear debt manually:
-
-```bash
-/pvpadmin player Steve setdebt 1200
-/pvpadmin player Steve setdebt 0
+/pvpadmin player Steve setdebt 30s
 ```
