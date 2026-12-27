@@ -1,0 +1,20 @@
+dependencies {
+    implementation 'org.yaml:snakeyaml:2.7'
+    implementation 'io.sentry:sentry:8.69.0'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+}
+
+// Paper 1.20 still runs on Java 17
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+test {
+    useJUnitPlatform()
+    // -PtestJava=17 runs the tests on another Java version than the build
+    if (project.hasProperty('testJava')) {
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(testJava as int) }
+    }
+}

@@ -1,0 +1,25 @@
+apply plugin: 'com.gradleup.shadow'
+
+base.archivesName = 'SSoggyPvP-Manager-Paper'
+
+repositories {
+    maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
+    maven { url = 'https://repo.extendedclip.com/releases/' }
+}
+
+dependencies {
+    implementation project(':core')
+    // deliberately old: building against it is what keeps the jar working on older servers
+    compileOnly 'org.spigotmc:spigot-api:1.20.4-R0.1-SNAPSHOT'
+    compileOnly('me.clip:placeholderapi:2.12.3') { transitive = false }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+processResources {
+    def values = [version: project.version, description: project.description]
+    inputs.properties values
+    filesMatching('plugin.yml') { expand values }
+}
