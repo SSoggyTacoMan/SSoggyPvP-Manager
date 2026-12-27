@@ -23,7 +23,7 @@ dependencies {
     implementation project(':core')
     bundled project(':core')
     bundled 'org.yaml:snakeyaml:2.7'
-    bundled 'io.sentry:sentry:8.69.0'
+    bundled 'io.sentry:sentry:8.69.1'
 
     // each entry point only needs a few classes of its loader
     compileOnly('me.lucko:fabric-permissions-api:0.7.2') { transitive = false }
@@ -37,7 +37,7 @@ dependencies {
     compileOnly("net.minecraftforge:javafmllanguage:$forgeVersion") { transitive = false }
     compileOnly('net.minecraftforge:forgespi:8.0.0') { transitive = false }
     compileOnly('net.minecraftforge:eventbus:7.0.6') { transitive = false }
-    compileOnly('org.apache.maven:maven-artifact:3.9.9') { transitive = false }
+    compileOnly('org.apache.maven:maven-artifact:3.10.3') { transitive = false }
 }
 
 tasks.withType(JavaCompile).configureEach {
