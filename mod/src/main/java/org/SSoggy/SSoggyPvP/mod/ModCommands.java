@@ -3,6 +3,7 @@ package org.SSoggy.SSoggyPvP.mod;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -35,30 +36,38 @@ final class ModCommands {
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher, String name, String permission,
                                  BiConsumer<CommandSource, String[]> run,
                                  BiFunction<CommandSource, String[], List<String>> complete) {
+        Predicate<CommandSourceStack> allowed = CommandTypes.requirement(source -> PvPMod.core() == null
+                || source == null || source.hasPermission(permission), permission.equals(PvPCore.USE_PERMISSION));
         dispatcher.register(Commands.literal(name)
-                .requires(stack -> PvPMod.core() == null || source(stack).hasPermission(permission))
-                .executes(context -> run(context, new String[0], run))
-                .then(Commands.argument("args", StringArgumentType.greedyString())
-                        .suggests((context, builder) -> {
+                .requires(allowed)
+                .executes(context -> run(context, permission, new String[0], run))
+                .then(Commands.argument("args", CommandTypes.greedyString())
+                        .suggests(CommandTypes.suggestions((source, builder) -> {
                             // replace only the word that is being typed
                             String typed = builder.getRemaining();
                             SuggestionsBuilder word = builder.createOffset(builder.getStart() + typed.lastIndexOf(' ') + 1);
-                            if (PvPMod.core() != null) {
-                                complete.apply(source(context.getSource()), typed.split(" ", -1)).forEach(word::suggest);
+                            if (PvPMod.core() != null && source != null) {
+                                complete.apply(source, typed.split(" ", -1)).forEach(word::suggest);
                             }
                             return word.buildFuture();
-                        })
-                        .executes(context -> run(context,
+                        }))
+                        .executes(context -> run(context, permission,
                                 StringArgumentType.getString(context, "args").trim().split("\\s+"), run))));
     }
 
-    private static int run(CommandContext<CommandSourceStack> context, String[] args, BiConsumer<CommandSource, String[]> run) {
+    private static int run(CommandContext<CommandSourceStack> context, String permission, String[] args,
+                           BiConsumer<CommandSource, String[]> run) {
         if (PvPMod.core() == null) return 0;
-        run.accept(source(context.getSource()), args);
+        CommandSource source = source(context.getSource());
+        if (!source.hasPermission(permission)) {
+            PvPMod.core().message(source, "no-permission");
+            return 0;
+        }
+        run.accept(source, args);
         return 1;
     }
 
-    private static CommandSource source(CommandSourceStack stack) {
+    static CommandSource source(CommandSourceStack stack) {
         ServerPlayer player = stack.getPlayer();
         if (player != null) return PvPMod.platform().player(player);
         return new CommandSource() {

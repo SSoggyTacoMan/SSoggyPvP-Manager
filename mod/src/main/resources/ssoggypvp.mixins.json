@@ -4,6 +4,7 @@
   "package": "org.SSoggy.SSoggyPvP.mod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CommandBoxMixin",
     "CommandsMixin",
     "LivingEntityMixin",
     "MinecraftServerMixin",

@@ -1,6 +1,7 @@
 package org.SSoggy.SSoggyPvP.mod;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.permissions.Permissions;
 
 import org.SSoggy.SSoggyPvP.PvPCore;
@@ -13,7 +14,10 @@ public interface ModPermissions {
 
     /** Without a permissions mod: {@code /pvp} is for everyone, the rest is for operators. */
     static boolean byDefault(ServerPlayer player, String permission) {
-        return permission.equals(PvPCore.USE_PERMISSION)
-                || player != null && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return byDefault(player == null ? PermissionSet.NO_PERMISSIONS : player.permissions(), permission);
+    }
+
+    static boolean byDefault(PermissionSet permissions, String permission) {
+        return permission.equals(PvPCore.USE_PERMISSION) || permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
     }
 }

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
@@ -44,10 +46,15 @@ public final class NeoForgeEntry {
     private static PermissionNode.PermissionResolver<Boolean> defaultFor(String permission) {
         return (PermissionNode.PermissionResolver<Boolean>) Proxy.newProxyInstance(NeoForgeEntry.class.getClassLoader(),
                 new Class<?>[]{PermissionNode.PermissionResolver.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "resolve" -> ModPermissions.byDefault(args[0] instanceof ServerPlayer player ? player : null, permission);
+                    case "resolve" -> ModPermissions.byDefault(permissionsOf(args[0]), permission);
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];
                     default -> "default for " + permission;
                 });
+    }
+
+    private static PermissionSet permissionsOf(Object holder) {
+        if (holder instanceof ServerPlayer player) return player.permissions();
+        return holder instanceof PermissionSetSupplier supplier ? supplier.permissions() : PermissionSet.NO_PERMISSIONS;
     }
 }
