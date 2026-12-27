@@ -47,6 +47,7 @@ upgrade. Your config, zones and player data are copied from `plugins/PolarPvP-Ma
 - Zone names could break `zones.yml`. They are now limited to 32 letters, digits, `-` and `_`
 - `messages.no-permission` was never shown
 - The update check did not understand tags such as `v.2.2.0`
+- Without internet access, the update check could still be running at shutdown, and Paper logged an error about it
 - Wand selections stayed in memory after a player left
 
 ### Changed

@@ -25,6 +25,7 @@ public final class UpdateChecker {
     private final Platform platform;
     private String apiUrl = "https://api.github.com/repos/SSoggyTacoMan/SSoggyPvP-Manager/releases/latest";
     private volatile String latestVersion;
+    private volatile boolean stopped;
 
     public UpdateChecker(Platform platform) {
         this.platform = platform;
@@ -39,8 +40,23 @@ public final class UpdateChecker {
         return latestVersion;
     }
 
+    /**
+     * Checks in the background. The check gets a thread of its own because it can hang for minutes when the
+     * server has no internet access, and must not hold up saving or the server's shutdown meanwhile.
+     */
+    public void start() {
+        Thread thread = new Thread(this::check, "SSoggyPvP update check");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Ignores the answer if it is still on its way. */
+    public void stop() {
+        stopped = true;
+    }
+
     /** Blocks while waiting for the answer. */
-    public void check() {
+    void check() {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) URI.create(apiUrl).toURL().openConnection();
@@ -55,6 +71,7 @@ public final class UpdateChecker {
                     new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                 json = reader.lines().collect(Collectors.joining());
             }
+            if (stopped) return;
             String remote = extractVersion(json);
             if (remote != null && isNewer(remote, platform.version())) {
                 latestVersion = remote;
@@ -62,7 +79,7 @@ public final class UpdateChecker {
                         new Object[]{remote, platform.version(), DOWNLOAD_URL});
             }
         } catch (IOException | UncheckedIOException e) {
-            platform.logger().log(Level.FINE, "Update check failed", e);
+            if (!stopped) platform.logger().log(Level.FINE, "Update check failed", e);
         } finally {
             if (connection != null) connection.disconnect();
         }

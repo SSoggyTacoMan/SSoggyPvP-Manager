@@ -96,12 +96,13 @@ public final class PvPCore {
         zones.load();
         scheduleAutosave();
         platform.configChanged();
-        if (config.getBoolean("check-for-updates")) platform.runAsync(updateChecker::check);
+        if (config.getBoolean("check-for-updates")) updateChecker.start();
     }
 
     /** Saves everything and removes what players see. The server is about to exit, so nothing is async. */
     public void stop() {
         stopping = true;
+        updateChecker.stop();
         for (PvPPlayer player : platform.onlinePlayers()) {
             if (player.hasMenuOpen()) player.closeMenu();
             player.hideSidebar();

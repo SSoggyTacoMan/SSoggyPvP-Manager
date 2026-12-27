@@ -4,11 +4,14 @@ import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import org.SSoggy.SSoggyPvP.TestServer;
@@ -52,6 +55,34 @@ class UpdateCheckerTest {
         assertEquals("9.0.0", check("{\"tag_name\":\"v9.0.0\"}"));
         assertNull(check("{\"tag_name\":\"v2.3.0\"}"));
         assertNull(check("not json"));
+    }
+
+    @Test
+    @Timeout(20)
+    void aHangingCheckHoldsNothingUp() throws InterruptedException {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch mayAnswer = new CountDownLatch(1);
+        github.createContext("/slow", exchange -> {
+            asked.countDown();
+            try {
+                mayAnswer.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        UpdateChecker checker = new UpdateChecker(new TestServer(folder));
+        checker.setApiUrl("http://127.0.0.1:" + github.getAddress().getPort() + "/slow");
+        try {
+            checker.start(); // would block here if it ran on this thread
+            assertTrue(asked.await(10, TimeUnit.SECONDS));
+            Thread thread = Thread.getAllStackTraces().keySet().stream()
+                    .filter(t -> t.getName().equals("SSoggyPvP update check")).findAny().orElseThrow();
+            assertTrue(thread.isDaemon());
+        } finally {
+            checker.stop();
+            mayAnswer.countDown();
+        }
     }
 
     @Test
