@@ -6,29 +6,33 @@ description: Install or upgrade SSoggyPvP-Manager
 
 ## Requirements
 
-| Minecraft | Java |
-| --------- | ---- |
-| 1.20.1 - 1.20.4 | 17 or newer |
-| 1.20.5 - 1.21.11 | 21 or newer |
-| 26.1 - 26.4.1 | 25 or newer |
+| Server software | Minecraft | Java | Which jar |
+| --------------- | --------- | ---- | --------- |
+| Paper, Purpur, Spigot | 1.20.1 - 1.20.4 | 17 or newer | `SSoggyPvP-Manager-Paper` |
+| Paper, Purpur, Spigot | 1.20.5 - 1.21.11 | 21 or newer | `SSoggyPvP-Manager-Paper` |
+| Paper, Purpur, Spigot | 26.1 - 26.4.1 | 25 or newer | `SSoggyPvP-Manager-Paper` |
+| Fabric, Quilt, NeoForge, Forge | 26.1 - 26.4.1 | 25 or newer | `SSoggyPvP-Manager-Mod` |
 
-Use Paper, Purpur or Spigot. Fabric, Forge, NeoForge and Folia are not supported, see the [FAQ](faq).
+Folia is not supported, and there is no mod for Minecraft 1.21.11 and older, see the [FAQ](faq). Players install nothing.
 
 ## Install
 
-1. Download the jar from [GitHub Releases]({{ site.github.repository_url }}/releases/latest).
-2. Put it in `plugins/`.
+1. Download the right jar from [GitHub Releases]({{ site.github.repository_url }}/releases/latest).
+2. Put it in `plugins/` (Paper, Purpur, Spigot) or `mods/` (Fabric, Quilt, NeoForge, Forge).
 3. Restart the server.
 
-The plugin creates its files in `plugins/SSoggyPvP-Manager/`:
+| File | Plugin | Mod |
+| ---- | ------ | --- |
+| `config.yml`: settings and messages | `plugins/SSoggyPvP-Manager/` | `config/ssoggypvp/` |
+| `playerdata.yml`: each player's toggle, playtime, debt and stats | `plugins/SSoggyPvP-Manager/` | `<world>/ssoggypvp/` |
+| `zones.yml`: zones, created with your first zone | `plugins/SSoggyPvP-Manager/` | `<world>/ssoggypvp/` |
+| `admin.log`: changes made by admins | `plugins/SSoggyPvP-Manager/` | `<world>/ssoggypvp/` |
 
-- `config.yml`: settings and messages
-- `playerdata.yml`: each player's toggle, playtime and debt
-- `zones.yml`: forced PvP zones, created with your first zone
+`<world>` is the folder of your world, usually `world`.
 
 ## Decide about playtime debt
 
-Playtime debt is **on by default**: every 60 minutes played adds 20 minutes of forced PvP. If you only want the toggle and zones, set this and run `/pvpadmin reload`:
+Playtime debt is **on by default**: every 60 minutes played adds 20 minutes of forced PvP. If you don't want that, set this and run `/pvpadmin reload`:
 
 ```yaml
 playtime:
@@ -39,7 +43,7 @@ playtime:
 
 1. Run `/pvpadmin wand`.
 2. Left click a corner block, then right click the opposite one.
-3. Run `/pvpadmin zone create arena`.
+3. Run `/pvpadmin zone create arena` for a zone where PvP is always on, or `/pvpadmin zone create spawn safe` for one where it is always off.
 
 ## Upgrade from PolarPvP-Manager
 
@@ -58,7 +62,7 @@ New settings are not added to an existing `config.yml`. They use their default u
 ```bash
 git clone {{ site.github.repository_url }}.git
 cd SSoggyPvP-Manager
-mvn clean verify
+./gradlew build
 ```
 
-The plugin is `target/SSoggyPvP-Manager-<version>.jar`.
+You need Java 25. The jars are in `bukkit/build/libs/` and `mod/build/libs/`. Ignore the ones ending in `-slim`.

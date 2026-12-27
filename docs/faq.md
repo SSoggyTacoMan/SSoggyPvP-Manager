@@ -6,9 +6,11 @@ description: Short answers about SSoggyPvP-Manager
 
 ## Is there a Fabric, Forge or NeoForge version?
 
-No. The plugin is built on the Bukkit API: its commands, events, menus, boss bars and scoreboards all come from there. Mod loaders don't have that API, so this would be a separate mod with little shared code, not a port. None is planned.
+Yes, for Minecraft 26.1 and newer. One jar runs on Fabric, Quilt, NeoForge and Forge, see [Installation](installation). It needs no other mods.
 
-Hybrid servers that run Bukkit plugins next to mods (Mohist, Arclight and similar) might work, but nobody has tested them.
+There is no mod for Minecraft 1.21.11 and older. Until then the game's code was obfuscated, so every loader would need its own build. Use Paper, Purpur or Spigot there.
+
+Hybrid servers that run Bukkit plugins next to mods (Mohist, Arclight and similar) are not tested.
 
 ## Does it work on Folia?
 
@@ -26,7 +28,7 @@ Bed and respawn anchor explosions, lava and fire placed by a player are not bloc
 
 ## Can players leave the server to avoid playtime debt?
 
-No. Debt is saved and only counts down while they are online. Logging out does not end the combat tag early either.
+No. Debt is saved and only counts down while they are online. Logging out does not end the combat tag early either. Set `combat-tag.kill-on-logout: true` if players who log out in combat should die.
 
 ## Does pvptoggle.bypass protect me from PvP?
 

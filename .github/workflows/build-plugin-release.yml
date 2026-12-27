@@ -1,6 +1,6 @@
-name: Build Plugin Jar And Tag Release
+name: Build Jars And Tag Release
 
-# Push a tag that matches the version in pom.xml (v2.3.0), or run this by hand to create that tag.
+# Push a tag that matches the version in gradle.properties (v2.3.0), or run this by hand to create that tag.
 'on':
   push:
     tags:
@@ -18,39 +18,41 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
-          cache: maven
+          java-version: '25'
 
       - name: Check version
         id: version
         run: |
-          version="$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          version="$(sed -n 's/^version=//p' gradle.properties)"
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in pom.xml"
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in gradle.properties"
             exit 1
           fi
           .github/scripts/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build and test
-        run: mvn -B clean verify
+        run: ./gradlew build
 
-      - name: Publish release with the jar attached
+      - name: Publish release with both jars attached
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          jar="target/SSoggyPvP-Manager-$VERSION.jar"
-          grep -Fx "version: '$VERSION'" <<< "$(unzip -p "$jar" plugin.yml)"
+          plugin="bukkit/build/libs/SSoggyPvP-Manager-Paper-$VERSION.jar"
+          mod="mod/build/libs/SSoggyPvP-Manager-Mod-$VERSION.jar"
+          grep -Fx "version: '$VERSION'" <<< "$(unzip -p "$plugin" plugin.yml)"
+          jq -e --arg version "$VERSION" '.version == $version' <<< "$(unzip -p "$mod" fabric.mod.json)"
 
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           if gh release view "v$VERSION" > /dev/null 2>&1; then
-            gh release upload "v$VERSION" "$jar" --clobber
+            gh release upload "v$VERSION" "$plugin" "$mod" --clobber
           else
-            gh release create "v$VERSION" "$jar" --target "$GITHUB_SHA" \
+            gh release create "v$VERSION" "$plugin" "$mod" --target "$GITHUB_SHA" \
               --title "SSoggyPvP-Manager $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
           fi
 
-          gh release view "v$VERSION" --json assets --jq '.assets[].name' \
-            | grep -Fx "SSoggyPvP-Manager-$VERSION.jar"
+          assets="$(gh release view "v$VERSION" --json assets --jq '.assets[].name')"
+          grep -Fx "$(basename "$plugin")" <<< "$assets"
+          grep -Fx "$(basename "$mod")" <<< "$assets"

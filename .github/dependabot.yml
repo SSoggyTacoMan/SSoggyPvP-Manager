@@ -1,15 +1,16 @@
 version: 2
 updates:
-  - package-ecosystem: maven
+  - package-ecosystem: gradle
     directory: "/"
     schedule:
       interval: weekly
     groups:
-      maven:
+      gradle:
         patterns: [ "*" ]
     ignore:
       # deliberately old: building against it is what keeps the jar working on older servers
       - dependency-name: "org.spigotmc:spigot-api"
+      - dependency-name: "com.mojang:minecraft"
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
