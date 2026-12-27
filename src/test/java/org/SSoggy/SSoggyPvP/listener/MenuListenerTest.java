@@ -105,6 +105,23 @@ class MenuListenerTest {
     }
 
     @Test
+    void closeButtonDoesNotCloseAnInventoryOpenedInTheMeantime() {
+        click(menu, PvPMenu.SLOT_CLOSE);
+        ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
+        verify(server.scheduler).runTask(eq(server.plugin), task.capture());
+        closeMenu();
+        task.getValue().run();
+        verify(player, never()).closeInventory();
+    }
+
+    private void closeMenu() {
+        InventoryCloseEvent close = mock(InventoryCloseEvent.class);
+        when(close.getInventory()).thenReturn(menu);
+        when(close.getPlayer()).thenReturn(player);
+        listener.onInventoryClose(close);
+    }
+
+    @Test
     void itemsCannotBeMoved() {
         verify(click(menu, PvPMenu.SIZE + PvPMenu.SLOT_TOGGLE)).setCancelled(true);
         assertFalse(server.data(player).isPvpEnabled());
@@ -122,10 +139,7 @@ class MenuListenerTest {
 
     @Test
     void closedMenusAreNoLongerRefreshed() {
-        InventoryCloseEvent close = mock(InventoryCloseEvent.class);
-        when(close.getInventory()).thenReturn(menu);
-        when(close.getPlayer()).thenReturn(player);
-        listener.onInventoryClose(close);
+        closeMenu();
         clearInvocations(menu);
         listener.refreshOpenMenus();
         verify(menu, never()).setItem(anyInt(), any());

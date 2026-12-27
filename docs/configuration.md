@@ -16,7 +16,7 @@ The settings under `playtime` are explained in [Playtime debt](playtime-system).
 
 ## Sidebar and other plugins
 
-Minecraft shows a player one scoreboard at a time. If another plugin gives a player its own scoreboard, this sidebar stays away. While the sidebar is visible, teams from the main scoreboard (such as name colors made with `/team`) are not shown to that player. If you use those, set `scoreboard.enabled` or `scoreboard.default-on` to `false`.
+Minecraft shows a player one scoreboard at a time. If another plugin gives a player its own scoreboard, this sidebar stays away. While the sidebar is visible, teams from the main scoreboard (such as name colors made with `/team`) are not shown to that player. If you use those, set `scoreboard.enabled: false`. `scoreboard.default-on: false` only changes the choice new players start with.
 
 ## Default config.yml
 

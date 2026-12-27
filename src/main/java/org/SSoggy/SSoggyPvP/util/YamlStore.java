@@ -2,6 +2,7 @@ package org.SSoggy.SSoggyPvP.util;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,6 +46,8 @@ public final class YamlStore {
         Path target = file.toPath();
         Path temp = target.resolveSibling(file.getName() + ".tmp");
         try {
+            // renaming over a file works even when it cannot be read, and would destroy what is in it
+            if (Files.exists(target) && !Files.isReadable(target)) throw new AccessDeniedException(file.getPath());
             config.save(temp.toFile());
             try {
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

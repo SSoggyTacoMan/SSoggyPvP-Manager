@@ -73,8 +73,8 @@ playtime:
 
 ## Try it out
 
-You don't have to wait an hour. Use an account without operator status and have a second player online:
+You don't have to wait an hour. Join with an account that is not an operator, have a second player online, and run this in the server console:
 
 ```
-/pvpadmin player Steve setdebt 30s
+pvpadmin player Steve setdebt 30s
 ```

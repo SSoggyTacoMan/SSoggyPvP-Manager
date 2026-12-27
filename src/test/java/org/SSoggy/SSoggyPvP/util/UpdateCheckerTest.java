@@ -158,5 +158,7 @@ public class UpdateCheckerTest {
         assertFalse(UpdateChecker.isNewer("1.1", "1.1.0"));
         assertFalse(UpdateChecker.isNewer("2.3.0-beta.1", "2.3.0"));
         assertTrue(UpdateChecker.isNewer("2.4.0-beta", "2.3.0"));
+        assertTrue(UpdateChecker.isNewer("2.3.0", "2.3.0-beta.1"));
+        assertFalse(UpdateChecker.isNewer("2.3.0", "2.3.0+build-7"));
     }
 }

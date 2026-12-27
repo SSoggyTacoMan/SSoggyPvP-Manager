@@ -166,10 +166,16 @@ public class PlaytimeManager {
         if (isIndebted(player, data)) {
             countDown(player, data, session, afk || (alone && !soloForced));
         } else {
-            debtBars.hide(player.getUniqueId());
-            session.peakDebt = 0;
-            session.secondsSinceReminder = 0;
+            clearDebtDisplay(player);
         }
+    }
+
+    private void clearDebtDisplay(Player player) {
+        debtBars.hide(player.getUniqueId());
+        Session session = sessions.get(player.getUniqueId());
+        if (session == null) return;
+        session.peakDebt = 0;
+        session.secondsSinceReminder = 0;
     }
 
     private boolean isIndebted(Player player, PlayerData data) {
@@ -251,7 +257,7 @@ public class PlaytimeManager {
     }
 
     private void endDebt(Player player) {
-        debtBars.hide(player.getUniqueId());
+        clearDebtDisplay(player);
         MessageUtil.send(player, message("messages.debt-ended", ""));
         MessageUtil.sendActionBar(player, message("messages.debt-ended-actionbar", ""));
         SoundUtil.playConfigured(player, plugin.getConfig(), "debt-end");

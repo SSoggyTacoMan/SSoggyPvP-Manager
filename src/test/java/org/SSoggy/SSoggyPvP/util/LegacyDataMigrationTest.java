@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class LegacyDataMigrationTest {
 
@@ -35,6 +36,20 @@ class LegacyDataMigrationTest {
         assertEquals("old players", Files.readString(newFolder.resolve("playerdata.yml")));
         assertFalse(Files.exists(newFolder.resolve("config.yml")));
         assertTrue(Files.exists(oldFolder.resolve("zones.yml")));
+    }
+
+    @Test
+    void failedCopyLeavesNothingBehindAndIsRetried() throws IOException {
+        Files.writeString(oldFolder.resolve("config.yml"), "old config");
+        Path players = oldFolder.resolve("playerdata.yml");
+        assumeTrue(players.toFile().setReadable(false) && !players.toFile().canRead(), "needs file permissions");
+
+        assertFalse(LegacyDataMigration.run(newFolder.toFile(), LOGGER));
+        assertArrayEquals(new String[0], newFolder.toFile().list());
+
+        assertTrue(players.toFile().setReadable(true));
+        assertTrue(LegacyDataMigration.run(newFolder.toFile(), LOGGER));
+        assertEquals("old players", Files.readString(newFolder.resolve("playerdata.yml")));
     }
 
     @Test

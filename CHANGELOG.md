@@ -19,7 +19,7 @@ upgrade. Your config, zones and player data are copied from `plugins/PolarPvP-Ma
   and less debt for kills and deaths
 - `/pvpadmin player <name> setpvp <on|off>`, and durations such as `20m` or `1h30m` for `setdebt`
 - `/pvp status` shows when the next forced PvP starts
-- All messages to players are in `config.yml`. Set one to `""` to turn it off
+- Messages to players, except command usage, are in `config.yml`. Set one to `""` to turn it off
 - Optional error reporting to your own Sentry project (`SENTRY_DSN`), off by default
 
 ### Fixed

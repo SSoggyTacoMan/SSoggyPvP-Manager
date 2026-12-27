@@ -81,7 +81,11 @@ public class MenuListener implements Listener {
             case PvPMenu.SLOT_CLOSE -> {
                 SoundUtil.playConfigured(player, plugin.getConfig(), "gui-click");
                 // an inventory must not be closed from inside its own click event
-                Bukkit.getScheduler().runTask(plugin, player::closeInventory);
+                Inventory menu = event.getInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    // opening something else in the meantime already closed the menu
+                    if (openMenus.get(player) == menu) player.closeInventory();
+                });
             }
             default -> { }
         }

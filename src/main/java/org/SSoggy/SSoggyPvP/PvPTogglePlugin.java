@@ -35,7 +35,11 @@ public class PvPTogglePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         SentrySupport.init(getServer().getLogger(), getLogger(), getDescription().getVersion());
-        LegacyDataMigration.run(getDataFolder(), getLogger());
+        if (!LegacyDataMigration.run(getDataFolder(), getLogger())) {
+            getLogger().severe("Not starting without your old data. Fix the problem above and restart.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         if (getServer().getPluginManager().getPlugin(LegacyDataMigration.OLD_PLUGIN_NAME) != null) {
             getLogger().severe("The old " + LegacyDataMigration.OLD_PLUGIN_NAME
                     + " is still installed. Delete its jar, both plugins use the same commands.");

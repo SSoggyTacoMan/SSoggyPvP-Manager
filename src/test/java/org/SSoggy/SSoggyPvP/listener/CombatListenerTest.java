@@ -62,7 +62,7 @@ class CombatListenerTest {
     private boolean blocks(EntityDamageByEntityEvent event) {
         listener.onDamage(event);
         return mockingDetails(event).getInvocations().stream()
-                .anyMatch(call -> call.getMethod().getName().equals("setCancelled"));
+                .anyMatch(call -> call.getMethod().getName().equals("setCancelled") && call.getArgument(0).equals(true));
     }
 
     @Test

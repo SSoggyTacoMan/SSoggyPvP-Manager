@@ -15,6 +15,7 @@ import org.SSoggy.SSoggyPvP.TestServer;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -96,6 +97,20 @@ class PvPManagerTest {
         File[] backups = folder.listFiles((dir, name) -> name.startsWith("playerdata.yml.broken-"));
         assertEquals(1, backups.length);
         assertEquals(broken, Files.readString(backups[0].toPath()));
+    }
+
+    @Test
+    void fileWithoutReadPermissionIsNeverReplaced() throws IOException {
+        File file = new File(folder, "playerdata.yml");
+        Files.writeString(file.toPath(), "players: {}\n");
+        assumeTrue(file.setReadable(false) && !file.canRead(), "needs a file system with permissions, and not root");
+
+        server.pvp.loadData();
+        server.pvp.saveData();
+
+        assertTrue(file.setReadable(true));
+        assertEquals("players: {}\n", Files.readString(file.toPath()));
+        assertTrue(server.log.stream().anyMatch(line -> line.contains("Could not save playerdata.yml")));
     }
 
     @Test

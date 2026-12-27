@@ -1,7 +1,6 @@
 package org.SSoggy.SSoggyPvP.manager;
 
 import java.io.File;
-import java.util.List;
 import java.util.Set;
 
 import org.bukkit.Bukkit;
@@ -80,6 +79,7 @@ class ScoreboardManagerTest {
         manager.updatePlayer(player);
         manager.stop();
 
+        verify(player, times(1)).setScoreboard(ours);
         verify(player, never()).setScoreboard(main);
         verifyNoInteractions(foreign);
     }
@@ -100,6 +100,6 @@ class ScoreboardManagerTest {
         shows(ours);
         manager.stop();
         verify(player).setScoreboard(main);
-        verify(objective, atLeast(List.of("PvP", "Next", "Playtime").size())).getScore(anyString());
+        verify(objective, times(3)).getScore(anyString());
     }
 }

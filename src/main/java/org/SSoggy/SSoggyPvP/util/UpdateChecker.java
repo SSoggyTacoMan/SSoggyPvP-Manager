@@ -108,7 +108,11 @@ public class UpdateChecker implements Listener {
             int currentPart = i < currentParts.length ? currentParts[i] : 0;
             if (remotePart != currentPart) return remotePart > currentPart;
         }
-        return false;
+        return isPrerelease(current) && !isPrerelease(remote);
+    }
+
+    private static boolean isPrerelease(String version) {
+        return version.split("\\+", 2)[0].contains("-");
     }
 
     /** "2.3.0-beta.1" gives {2, 3, 0}. */

@@ -294,6 +294,15 @@ class PlaytimeManagerTest {
     }
 
     @Test
+    void newDebtRightAfterOldDebtStartsWithAFullBar() {
+        server.join("Alex");
+        data.setPvpDebtSeconds(59);
+        tick(60); // the old debt ends on tick 59, the first cycle ends on tick 60
+        assertEquals(29, data.getPvpDebtSeconds());
+        verify(server.bossBars.get(1)).setProgress(29.0 / 30);
+    }
+
+    @Test
     void stoppingRemovesEveryBar() {
         data.setPvpDebtSeconds(60);
         tick(1);

@@ -37,10 +37,10 @@ zones:
     z2: 200
 ```
 
-Run `/pvpadmin reload` after editing. A zone that misses its world or a coordinate is skipped with a warning in the console. If the file cannot be read at all, the zones that were loaded stay active and a copy of the file is kept next to it.
+Run `/pvpadmin reload` after editing. A zone that misses its world or a coordinate is skipped with a warning in the console. If the file cannot be read at all, the zones that were loaded stay active, and the plugin tries to keep a copy of the file next to it. The console tells you whether that worked.
 
 ## What players see
 
 Entering a zone shows a message, a title, a sound and a boss bar. Leaving shows a message and plays a sound. This also works after teleporting, respawning or logging in, and when a zone appears around a player. See `zone-bossbar`, `titles`, `sounds`, `zone-exit-cooldowns` and `messages` in the [configuration](configuration).
 
-A player who leaves a zone with PvP turned off can no longer be hurt by players, even right after a hit.
+A player who leaves a zone with their own PvP turned off can no longer be hurt by players, even right after a hit, unless they have [playtime debt](playtime-system).
