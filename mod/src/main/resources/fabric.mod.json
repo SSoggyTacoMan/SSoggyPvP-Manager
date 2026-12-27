@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "ssoggypvp",
+  "version": "${version}",
+  "name": "SSoggyPvP-Manager",
+  "description": "${description}",
+  "authors": [ "SSoggyTacoMan" ],
+  "contact": {
+    "homepage": "https://ssoggytacoman.github.io/SSoggyPvP-Manager/",
+    "sources": "https://github.com/SSoggyTacoMan/SSoggyPvP-Manager",
+    "issues": "https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/issues"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "assets/ssoggypvp/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [ "org.SSoggy.SSoggyPvP.mod.loader.FabricEntry" ]
+  },
+  "mixins": [ "ssoggypvp.mixins.json" ],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": ">=26.1",
+    "java": ">=25"
+  }
+}

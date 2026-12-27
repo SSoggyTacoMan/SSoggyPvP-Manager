@@ -69,7 +69,7 @@ public final class PvPCore {
 
     public PvPCore(Platform platform) {
         this.platform = platform;
-        Config loaded = Config.load(file("config.yml"), platform.logger());
+        Config loaded = Config.load(new File(platform.configFolder(), "config.yml"), platform.logger());
         if (loaded == null) {
             platform.logger().severe("Using the default settings until config.yml is fixed.");
             loaded = Config.defaults(platform.logger());
@@ -113,7 +113,7 @@ public final class PvPCore {
 
     /** Re-reads config.yml and zones.yml. Returns false, changing nothing, when config.yml is broken. */
     public boolean reload() {
-        Config loaded = Config.load(file("config.yml"), platform.logger());
+        Config loaded = Config.load(new File(platform.configFolder(), "config.yml"), platform.logger());
         if (loaded == null) return false;
         useConfig(loaded);
         zones.load();

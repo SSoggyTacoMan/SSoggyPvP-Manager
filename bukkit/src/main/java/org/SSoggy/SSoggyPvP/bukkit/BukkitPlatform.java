@@ -73,6 +73,11 @@ final class BukkitPlatform implements Platform {
     }
 
     @Override
+    public File configFolder() {
+        return plugin.getDataFolder();
+    }
+
+    @Override
     public File dataFolder() {
         return plugin.getDataFolder();
     }

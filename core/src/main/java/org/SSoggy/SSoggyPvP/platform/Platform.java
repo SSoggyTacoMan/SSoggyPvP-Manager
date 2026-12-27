@@ -10,6 +10,10 @@ public interface Platform {
 
     String version();
 
+    /** Where config.yml is. */
+    File configFolder();
+
+    /** Where player data, zones and the admin log are. */
     File dataFolder();
 
     Logger logger();
