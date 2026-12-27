@@ -1,0 +1,56 @@
+apply plugin: 'net.fabricmc.fabric-loom'
+apply plugin: 'com.gradleup.shadow'
+
+base.archivesName = 'SSoggyPvP-Manager-Mod'
+
+repositories {
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+}
+
+configurations {
+    bundled { transitive = false }
+}
+
+def forgeVersion = '26.4.1-68.0.1'
+
+dependencies {
+    // Deliberately the oldest supported version. Minecraft is no longer obfuscated since 26.1 and nearly
+    // everything here is plain Minecraft code, so one jar runs on every loader and every later version.
+    minecraft 'com.mojang:minecraft:26.1.2'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+
+    implementation project(':core')
+    bundled project(':core')
+    bundled 'org.yaml:snakeyaml:2.7'
+    bundled 'io.sentry:sentry:8.69.0'
+
+    // each entry point only needs a few classes of its loader
+    compileOnly('me.lucko:fabric-permissions-api:0.7.2') { transitive = false }
+    compileOnly('net.fabricmc.fabric-api:fabric-api-base:2.2.0+d014d2f6ed') { transitive = false }
+    compileOnly('net.neoforged:neoforge:26.4.1.7-beta:universal') { transitive = false }
+    compileOnly('net.neoforged.fancymodloader:loader:13.0.5') { transitive = false }
+    compileOnly('net.neoforged:bus:8.0.5') { transitive = false }
+    compileOnly('net.minecraftforge:forge:26.4.1-68.0.2:universal') { transitive = false }
+    compileOnly("net.minecraftforge:fmlcore:$forgeVersion") { transitive = false }
+    compileOnly("net.minecraftforge:fmlloader:$forgeVersion") { transitive = false }
+    compileOnly("net.minecraftforge:javafmllanguage:$forgeVersion") { transitive = false }
+    compileOnly('net.minecraftforge:forgespi:8.0.0') { transitive = false }
+    compileOnly('net.minecraftforge:eventbus:7.0.6') { transitive = false }
+    compileOnly('org.apache.maven:maven-artifact:3.9.9') { transitive = false }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+}
+
+processResources {
+    def values = [version: project.version, description: project.description]
+    inputs.properties values
+    filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml']) { expand values }
+}
+
+shadowJar {
+    configurations = [project.configurations.bundled]
+    manifest.attributes 'MixinConfigs': 'ssoggypvp.mixins.json' // Forge looks here
+}

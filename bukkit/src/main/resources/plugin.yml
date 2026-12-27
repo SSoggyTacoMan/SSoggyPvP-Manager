@@ -1,0 +1,29 @@
+name: SSoggyPvP-Manager
+version: '${version}'
+main: org.SSoggy.SSoggyPvP.bukkit.SSoggyPvPPlugin
+api-version: '1.20'
+description: ${description}
+author: SSoggyTacoMan
+website: https://github.com/SSoggyTacoMan/SSoggyPvP-Manager
+softdepend: [PlaceholderAPI]
+
+commands:
+  pvp:
+    description: Turn your PvP on or off, or check your status
+    usage: /<command> <on|off|toggle|status|menu|board|stats|top|list>
+    permission: pvptoggle.use
+  pvpadmin:
+    description: Manage zones, PvP events and player data
+    usage: /<command> <wand|zone|player|event|log|reload>
+    permission: pvptoggle.admin
+
+permissions:
+  pvptoggle.use:
+    description: Use /pvp
+    default: true
+  pvptoggle.admin:
+    description: Use /pvpadmin and the zone wand
+    default: op
+  pvptoggle.bypass:
+    description: Never be forced into PvP by playtime (zones still apply)
+    default: op

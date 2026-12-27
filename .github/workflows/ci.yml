@@ -22,42 +22,55 @@ concurrency:
 
 jobs:
   build:
-    name: Build and test (Java ${{ matrix.java }})
+    name: Build and test
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        java: [ 17, 21, 25 ]
     steps:
       - uses: actions/checkout@v7
+      # Gradle and the mod need 25, the last one listed. The shared code is also tested on 17 and 21.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
-          cache: maven
-      - run: mvn -B clean verify
-      # the Java 17 build is the one that gets released
-      - if: matrix.java == 17
-        uses: actions/upload-artifact@v7
+          java-version: |
+            17
+            21
+            25
+          cache: gradle
+      - run: ./gradlew build
+      - name: Test on Java 17 and 21
+        run: |
+          for java in 17 21; do
+            ./gradlew :core:test "-PtestJava=$java" \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64
+          done
+      - uses: actions/upload-artifact@v7
         with:
-          name: plugin-jar
-          path: target/SSoggyPvP-Manager-*.jar
+          name: jars
+          path: |
+            bukkit/build/libs/SSoggyPvP-Manager-Paper-*.jar
+            mod/build/libs/SSoggyPvP-Manager-Mod-*.jar
+            !**/*-slim.jar
           if-no-files-found: error
 
   boot:
-    name: Start on Paper ${{ matrix.minecraft }}
+    name: Start on ${{ matrix.server }} ${{ matrix.minecraft }}
     needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { minecraft: 1.20.1, java: 17 }
-          - { minecraft: 1.20.4, java: 17 }
-          - { minecraft: 1.21.1, java: 21 }
-          - { minecraft: 1.21.11, java: 21 }
-          - { minecraft: 26.1.2, java: 25 }
-          - { minecraft: 26.4.1, java: 25 }
+          - { server: paper, minecraft: 1.20.1, java: 17 }
+          - { server: paper, minecraft: 1.20.4, java: 17 }
+          - { server: paper, minecraft: 1.21.1, java: 21 }
+          - { server: paper, minecraft: 1.21.11, java: 21 }
+          - { server: paper, minecraft: 26.1.2, java: 25 }
+          - { server: paper, minecraft: 26.4.1, java: 25 }
+          - { server: fabric, minecraft: 26.1.2, java: 25 }
+          - { server: fabric, minecraft: 26.4.1, java: 25 }
+          - { server: neoforge, minecraft: 26.1.2, java: 25, loader: 26.1.2.130 }
+          - { server: neoforge, minecraft: 26.4.1, java: 25, loader: 26.4.1.7-beta }
+          - { server: forge, minecraft: 26.1.2, java: 25, loader: 64.1.8 }
+          - { server: forge, minecraft: 26.4.1, java: 25, loader: 68.0.2 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -66,6 +79,8 @@ jobs:
           java-version: ${{ matrix.java }}
       - uses: actions/download-artifact@v8
         with:
-          name: plugin-jar
-          path: jar
-      - run: .github/scripts/boot-test.sh "${{ matrix.minecraft }}" jar/SSoggyPvP-Manager-*.jar
+          name: jars
+          path: jars
+      - run: |
+          jar="$(find jars -name "SSoggyPvP-Manager-${{ matrix.server == 'paper' && 'Paper' || 'Mod' }}-*.jar")"
+          .github/scripts/boot-test.sh "${{ matrix.server }}" "${{ matrix.minecraft }}" "$jar" "${{ matrix.loader }}"

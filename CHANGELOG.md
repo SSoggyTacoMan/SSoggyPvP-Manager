@@ -9,9 +9,20 @@ The plugin is now called SSoggyPvP-Manager (it was PolarPvP-Manager). Delete the
 upgrade. Your config, zones and player data are copied from `plugins/PolarPvP-Manager` on the first start.
 
 ### Added
-- Works on Minecraft 1.20.1 up to 26.4.1 with one jar
+- Works on Paper, Purpur and Spigot 1.20.1 up to 26.4.1 with one jar
+- A mod for Fabric, Quilt, NeoForge and Forge 26.1 up to 26.4.1, also one jar. Players install nothing
+- Safe zones, where PvP is always off: `/pvpadmin zone create <name> safe` and `/pvpadmin zone type <name> <pvp|safe>`.
+  Add `full-height` to cover everything from bedrock to the sky
+- Whole worlds where PvP is always on or off (`pvp-worlds`, `safe-worlds`)
+- `/pvpadmin event pvp` and `/pvpadmin event truce` turn PvP on or off for everyone, with an optional duration
+- Stats with `/pvp stats` and `/pvp top`, and kill streaks in chat
+- `/pvp list` shows who has PvP on
+- Protection after being killed by a player (`respawn-protection-seconds`)
+- Optional: kill players who log out in combat, block commands in combat, and a wait between toggles
+- `/pvpadmin log` shows what admins changed
+- PlaceholderAPI placeholders (plugin only)
 - `/pvp toggle`, `/pvp menu` (clickable menu) and `/pvp board` (sidebar)
-- Combat tag: after a hit between players, neither can use `/pvp off` for `combat-tag.seconds`. Logging out does not clear it
+- Combat tag: after a hit between players, PvP stays on for both for `combat-tag.seconds`, even in a safe zone. Logging out does not clear it
 - Kill feed, and an announcement when someone dies while PvP is forced on them (`kill-feed`)
 - Boss bars for zones and playtime debt, screen titles, sounds, and an outline of the wand selection
 - Playtime debt options (#9): turn it off, disabled worlds, debt per minute played, maximum debt, grace
@@ -36,12 +47,14 @@ upgrade. Your config, zones and player data are copied from `plugins/PolarPvP-Ma
 - Zone names could break `zones.yml`. They are now limited to 32 letters, digits, `-` and `_`
 - `messages.no-permission` was never shown
 - The update check did not understand tags such as `v.2.2.0`
+- Without internet access, the update check could still be running at shutdown, and Paper logged an error about it
 - Wand selections stayed in memory after a player left
 
 ### Changed
 - The wand is recognised by a hidden tag instead of its name. Get a new one with `/pvpadmin wand`
 - `minutes-per-cycle` and `forced-seconds` replace `hours-per-cycle` and `forced-minutes`. The old settings still work
-- A blocked attacker is told why at most once per second
+- A blocked attacker is told why, at most once per second
+- A `config.yml` with a mistake is refused by `/pvpadmin reload`, and the console says where the mistake is
 
 ### Removed
 - The `/pvpadmin simtime` test command (#17)

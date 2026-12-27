@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'SSoggyPvP-Manager'
+// core: everything the plugin does. bukkit and mod: how it talks to the server.
+include 'core', 'bukkit', 'mod'

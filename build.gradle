@@ -1,0 +1,36 @@
+plugins {
+    id 'com.gradleup.shadow' version '9.6.1' apply false
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+}
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'org.SSoggy.SSoggyPvP'
+
+    repositories {
+        mavenCentral()
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+
+    // The jars bundle their libraries under our own package, so they never clash with another plugin's copy.
+    plugins.withId('com.gradleup.shadow') {
+        tasks.named('shadowJar') {
+            archiveClassifier = ''
+            relocate 'io.sentry', 'org.SSoggy.SSoggyPvP.libs.sentry'
+            relocate 'org.yaml.snakeyaml', 'org.SSoggy.SSoggyPvP.libs.snakeyaml'
+            exclude 'META-INF/maven/**', 'META-INF/native-image/**', 'META-INF/versions/**', 'META-INF/proguard/**'
+            from(rootProject.file('LICENSE')) { rename { 'LICENSE_SSoggyPvP' } }
+        }
+        tasks.named('jar') { archiveClassifier = 'slim' }
+        tasks.named('assemble') { dependsOn 'shadowJar' }
+    }
+}

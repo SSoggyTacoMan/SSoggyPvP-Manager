@@ -6,17 +6,17 @@ description: Fix common problems with SSoggyPvP-Manager
 
 ## The plugin does not load
 
-- Check that you run Paper, Purpur or Spigot 1.20.1 or newer, with the [Java version it needs](installation).
+- Check that you have the [right jar for your server, and the Java version it needs](installation).
 - Look for the first error that mentions SSoggyPvP-Manager in `logs/latest.log`.
 - If the console says PolarPvP-Manager is still installed, delete that jar. Both plugins use the same commands.
 
 ## A player cannot turn PvP off
 
-Ask them to run `/pvp status`. It shows whether a zone or playtime debt forces PvP, or whether they are still in combat.
+Ask them to run `/pvp status`. It shows what forces PvP: a zone, a world, an event, playtime debt, or a fight that just happened.
 
 ## Players cannot hurt each other
 
-Both need PvP on. If both do, check whether another plugin (such as WorldGuard), `pvp=false` in `server.properties` or a team without friendly fire blocks it.
+Both need PvP on, and neither may be in a safe zone, a safe world or a truce. If that is the case, check whether another plugin (such as WorldGuard), `pvp=false` in `server.properties` or a team without friendly fire blocks it.
 
 ## Playtime debt does nothing for me
 
@@ -24,7 +24,7 @@ Operators have `pvptoggle.bypass`. Test with a normal account, or take the permi
 
 ## Debt does not count down
 
-Debt counts down only while at least `playtime.min-players` (2) players are online. Set `playtime.solo-forced: true` to change that. It also pauses in `disabled-worlds` and, with `afk-minutes`, for AFK players.
+Debt counts down only while at least `playtime.min-players` (2) players are online. Set `playtime.solo-forced: true` to change that. It also pauses in `disabled-worlds` and safe zones, during a truce and, with `afk-minutes`, for AFK players.
 
 ## A zone cannot be created
 
