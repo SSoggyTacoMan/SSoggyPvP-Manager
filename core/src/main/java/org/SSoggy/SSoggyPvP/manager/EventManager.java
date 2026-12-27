@@ -71,7 +71,9 @@ public final class EventManager {
             return;
         }
         String title = core.config().text(mode == Mode.PVP ? "event-bossbar.title" : "event-bossbar.truce-title",
-                "%time%", totalSeconds == 0 ? "" : Text.time(secondsLeft)).trim();
+                "%time%", totalSeconds == 0 ? "" : Text.time(secondsLeft));
+        // without an end time, the space and color in front of it have no use either
+        title = title.replaceFirst("(\\s|§.)+$", "");
         player.showBar(PvPPlayer.Bar.EVENT, title, mode == Mode.PVP ? BarColor.PURPLE : BarColor.GREEN, BarStyle.SOLID,
                 totalSeconds == 0 ? 1 : (float) secondsLeft / totalSeconds);
     }
