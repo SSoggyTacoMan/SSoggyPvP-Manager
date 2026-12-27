@@ -1,61 +1,25 @@
 ---
 layout: default
-title: SSoggyPvP-Manager Documentation
-description: PvP toggle plugin with forced zones and playtime-based PvP enforcement
+title: SSoggyPvP-Manager
+description: Per-player PvP toggle, forced PvP zones and playtime debt for Paper, Purpur and Spigot
 ---
 
-SSoggyPvP-Manager gives players direct control over their PvP status while giving administrators tools to force PvP in specific regions and during configured playtime debt windows.
+![SSoggyPvP](assets/img/banner.png)
 
-## Overview
+Players choose whether they take part in PvP. You choose where and when they don't get a choice.
 
-- Player-controlled PvP toggling with `/pvp on`, `/pvp off`, `/pvp toggle`, and `/pvp status`
-- Forced PvP zones for arenas, dungeons, events, or contested areas
-- Playtime-based forced PvP cycles to prevent indefinite avoidance
-- Boss bar, action bar, chat reminders, and sounds while forced PvP is active
-- YAML-backed persistence for player data and zone definitions
-- Fully configurable messages, sounds, wand, save interval, and debug logging
+A player can be hurt by another player only when PvP is on for **both** of them. PvP is on for a player when at least one of these is true:
 
-## Requirements
+1. They turned it on with `/pvp on`.
+2. They are inside a [forced PvP zone](zones).
+3. They have [playtime debt](playtime-system).
 
-- Minecraft 1.20+
-- Java 17+
-- Bukkit, Spigot, Paper, or Purpur
+## Start here
 
-## Documentation
-
-- [Quick Start](quick-start)
-- [Installation](installation)
-- [Configuration](configuration)
-- [Commands](commands)
+- [Installation](installation), including upgrading from PolarPvP-Manager
+- [Commands and permissions](commands)
 - [Zones](zones)
-- [Playtime System](playtime-system)
+- [Playtime debt](playtime-system)
+- [Configuration](configuration)
 - [Troubleshooting](troubleshooting)
 - [FAQ](faq)
-
-## Quick Start Summary
-
-1. Drop the jar into `plugins/` and start the server.
-2. Adjust `plugins/SSoggyPvP-Manager/config.yml`.
-3. Give admins access to `pvptoggle.admin`.
-4. Create a zone with `/pvpadmin wand` and `/pvpadmin zone create <name>`.
-5. Test forced PvP with `/pvp status` and `/pvpadmin player <name> setdebt 20m`.
-
-## Key Features
-
-### Player Control
-
-Players can opt in or out of PvP when they are not currently forced into combat by a zone or active playtime debt.
-
-### Zone Enforcement
-
-Admins can define rectangular forced PvP regions with an in-game wand. Players inside those areas cannot toggle PvP off.
-
-### Playtime Debt
-
-The plugin can periodically force players into PvP after a configured amount of playtime. Debt persists across sessions and only counts down while multiple players are online.
-
-## Support
-
-- [Repository]({{ site.github.repository_url }})
-- [Issue Tracker]({{ site.github.repository_url }}/issues)
-- [Releases]({{ site.github.repository_url }}/releases)

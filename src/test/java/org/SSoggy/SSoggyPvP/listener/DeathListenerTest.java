@@ -1,133 +1,84 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import java.io.File;
+
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.World;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
+import org.junit.jupiter.api.io.TempDir;
 
-import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.manager.PvPManager;
-import org.SSoggy.SSoggyPvP.manager.ZoneManager;
+import org.SSoggy.SSoggyPvP.TestServer;
 
-import static org.mockito.ArgumentMatchers.contains;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class DeathListenerTest {
 
-    private PvPTogglePlugin plugin;
-    private PvPManager pvpManager;
-    private ZoneManager zoneManager;
-    private FileConfiguration config;
-    private DeathListener listener;
+    @TempDir
+    File folder;
+    private TestServer server;
     private Player victim;
     private Player killer;
-    private PlayerDeathEvent event;
-    private MockedStatic<Bukkit> mockedBukkit;
 
     @BeforeEach
     void setUp() {
-        plugin = mock(PvPTogglePlugin.class);
-        pvpManager = mock(PvPManager.class);
-        zoneManager = mock(ZoneManager.class);
-        config = mock(FileConfiguration.class);
-
-        when(plugin.getPvPManager()).thenReturn(pvpManager);
-        when(plugin.getZoneManager()).thenReturn(zoneManager);
-        when(plugin.getConfig()).thenReturn(config);
-        when(config.getBoolean("kill-feed.enabled", true)).thenReturn(true);
-
-        listener = new DeathListener(plugin);
-
-        victim = mock(Player.class);
-        killer = mock(Player.class);
-        World world = mock(World.class);
-        when(world.getName()).thenReturn("world");
-        Location loc = new Location(world, 10, 64, -5);
-        when(victim.getLocation()).thenReturn(loc);
-        when(victim.getName()).thenReturn("Victim");
-        when(killer.getName()).thenReturn("Killer");
-        when(victim.getKiller()).thenReturn(killer);
-
-        event = mock(PlayerDeathEvent.class);
-        when(event.getEntity()).thenReturn(victim);
-
-        mockedBukkit = mockStatic(Bukkit.class);
+        server = new TestServer(folder);
+        victim = server.join("Victim");
+        killer = server.join("Killer");
     }
 
     @AfterEach
     void tearDown() {
-        mockedBukkit.close();
+        server.close();
+    }
+
+    private void die() {
+        PlayerDeathEvent event = mock(PlayerDeathEvent.class);
+        when(event.getEntity()).thenReturn(victim);
+        new DeathListener(server.plugin).onPlayerDeath(event);
+    }
+
+    private void verifyBroadcasts(int count) {
+        server.bukkit.verify(() -> Bukkit.broadcastMessage(anyString()), times(count));
     }
 
     @Test
-    void testPvpKillBroadcastsKillFeed() {
-        when(pvpManager.isEffectivePvPEnabled(killer)).thenReturn(true);
-        when(pvpManager.isEffectivePvPEnabled(victim)).thenReturn(true);
-        when(pvpManager.isForcedPvP(victim)).thenReturn(false);
+    void killIsAnnouncedAndReducesDebt() {
+        when(victim.getKiller()).thenReturn(killer);
+        server.config.set("playtime.kill-reduces-debt-seconds", 10);
+        server.playtime.loadConfigValues();
+        server.data(killer).setPvpDebtSeconds(30);
 
-        listener.onPlayerDeath(event);
+        die();
 
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("Killer")));
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("Victim")));
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("world 10, 64, -5")), times(1));
+        server.bukkit.verify(() -> Bukkit.broadcastMessage(
+                "§c⚔ §fKiller §7killed §fVictim §7at §f0, 64, 0 §7in §fworld"));
+        verifyBroadcasts(1);
+        assertEquals(20, server.data(killer).getPvpDebtSeconds());
     }
 
     @Test
-    void testForcedDeathBroadcastsExtraAnnouncement() {
-        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
-        when(pvpManager.isForcedPvP(victim)).thenReturn(true);
-        when(zoneManager.isInForcedPvPZone(victim.getLocation())).thenReturn(true);
-
-        listener.onPlayerDeath(event);
-
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("forced PvP")));
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("zone")));
+    void forcedDeathIsAnnouncedWithItsReason() {
+        server.data(victim).setPvpDebtSeconds(30);
+        die();
+        server.bukkit.verify(() -> Bukkit.broadcastMessage(contains("forced on by playtime debt")));
+        verifyBroadcasts(1);
     }
 
     @Test
-    void testEnvironmentalDeathNoBroadcast() {
-        when(victim.getKiller()).thenReturn(null);
-
-        listener.onPlayerDeath(event);
-
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(anyString()), never());
-    }
-
-    @Test
-    void testForcedFallDeathWithoutKillerStillAnnounced() {
-        when(victim.getKiller()).thenReturn(null);
-        when(pvpManager.isForcedPvP(victim)).thenReturn(true);
-        when(zoneManager.isInForcedPvPZone(victim.getLocation())).thenReturn(true);
-
-        listener.onPlayerDeath(event);
-
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("forced PvP")));
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(contains("slain")), never());
-    }
-
-    @Test
-    void testNonPvpKillNoBroadcast() {
-        when(pvpManager.isEffectivePvPEnabled(killer)).thenReturn(false);
-
-        listener.onPlayerDeath(event);
-
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(anyString()), never());
-    }
-
-    @Test
-    void testKillFeedDisabledNoBroadcast() {
-        when(config.getBoolean("kill-feed.enabled", true)).thenReturn(false);
-        listener.loadConfig();
-        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
-
-        listener.onPlayerDeath(event);
-
-        mockedBukkit.verify(() -> Bukkit.broadcastMessage(anyString()), never());
+    void ordinaryDeathsAndDisabledFeedsAreQuiet() {
+        die();
+        when(victim.getKiller()).thenReturn(victim);
+        die();
+        when(victim.getKiller()).thenReturn(killer);
+        server.data(victim).setPvpDebtSeconds(30);
+        server.config.set("kill-feed.enabled", false);
+        server.config.set("kill-feed.forced-deaths", false);
+        die();
+        verifyBroadcasts(0);
     }
 }

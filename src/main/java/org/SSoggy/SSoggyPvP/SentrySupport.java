@@ -1,62 +1,76 @@
 package org.SSoggy.SSoggyPvP;
 
-import io.sentry.Sentry;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
-/** Optional Sentry reporting, enabled when SENTRY_DSN is set in the server environment. */
+import io.sentry.Sentry;
+
+/** Opt-in error reporting: does nothing unless the server owner sets SENTRY_DSN in the environment. */
 final class SentrySupport {
-    private static final String DEFAULT_ENVIRONMENT = "production";
-    private static final double DEFAULT_PRODUCTION_RATE = 0.1;
-    private static final double DEFAULT_LOCAL_RATE = 1.0;
-    private static boolean initialized;
+
+    private static final String OWN_PACKAGE = SentrySupport.class.getPackageName();
+    private static final int MAX_CAUSES = 20;
+
+    private static Logger watchedLogger;
+    private static Handler handler;
 
     private SentrySupport() {}
 
-    static void init(Logger logger, String version) {
+    /** Watches the server log, where Bukkit reports exceptions from events, commands and tasks. */
+    static void init(Logger serverLogger, Logger pluginLogger, String version) {
         String dsn = System.getenv("SENTRY_DSN");
         if (dsn == null || dsn.isBlank()) return;
-        String environment = envOrDefault("SENTRY_ENVIRONMENT", DEFAULT_ENVIRONMENT);
-        boolean local = isLocal(environment);
-        double sampleRate = parseRate(envOrDefault("SENTRY_TRACES_SAMPLE_RATE", ""), local ? DEFAULT_LOCAL_RATE : DEFAULT_PRODUCTION_RATE);
+        String environment = System.getenv("SENTRY_ENVIRONMENT");
         try {
             Sentry.init(options -> {
                 options.setDsn(dsn.trim());
-                options.setEnvironment(environment);
+                options.setEnvironment(environment == null || environment.isBlank() ? "production" : environment.trim());
                 options.setRelease("ssoggypvp@" + version);
-                options.setTracesSampleRate(sampleRate);
-                options.getDataCollection().forceDataCollection();
-                options.getDataCollection().setUserInfo(false);
-                options.getLogs().setEnabled(true);
+                // the server's hostname and other plugins' crashes are none of our business
+                options.setAttachServerName(false);
+                options.setEnableUncaughtExceptionHandler(false);
             });
-            initialized = true;
         } catch (RuntimeException e) {
-            logger.warning("Sentry could not be initialized: " + e.getMessage());
+            pluginLogger.log(Level.WARNING, "Sentry could not be initialized", e);
+            return;
         }
+        handler = new Handler() {
+            @Override
+            public void publish(LogRecord entry) {
+                if (entry.getLevel().intValue() >= Level.WARNING.intValue() && isOurs(entry.getThrown())) {
+                    Sentry.captureException(entry.getThrown());
+                }
+            }
+
+            @Override
+            public void flush() {}
+
+            @Override
+            public void close() {}
+        };
+        watchedLogger = serverLogger;
+        watchedLogger.addHandler(handler);
+        pluginLogger.info("Sentry error reporting is on (SENTRY_DSN is set).");
     }
 
     static void close() {
-        if (!initialized) return;
+        if (handler == null) return;
+        watchedLogger.removeHandler(handler);
+        handler = null;
+        watchedLogger = null;
         Sentry.close();
-        initialized = false;
     }
 
-    private static String envOrDefault(String name, String fallback) {
-        String value = System.getenv(name);
-        return value == null || value.isBlank() ? fallback : value.trim();
-    }
-
-    private static boolean isLocal(String environment) {
-        String e = environment.toLowerCase(java.util.Locale.ROOT);
-        return e.equals("development") || e.equals("dev") || e.equals("local") || e.equals("test");
-    }
-
-    private static double parseRate(String raw, double fallback) {
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            double rate = Double.parseDouble(raw);
-            return rate >= 0.0 && rate <= 1.0 ? rate : fallback;
-        } catch (NumberFormatException e) {
-            return fallback;
+    /** True when this plugin's code appears anywhere in the exception or its causes. */
+    static boolean isOurs(Throwable thrown) {
+        Throwable current = thrown;
+        for (int depth = 0; current != null && depth < MAX_CAUSES; depth++, current = current.getCause()) {
+            for (StackTraceElement frame : current.getStackTrace()) {
+                if (frame.getClassName().startsWith(OWN_PACKAGE)) return true;
+            }
         }
+        return false;
     }
 }

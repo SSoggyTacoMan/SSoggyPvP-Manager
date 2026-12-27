@@ -1,141 +1,176 @@
 package org.SSoggy.SSoggyPvP.manager;
 
-import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.model.PlayerData;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.Player;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.UUID;
-import java.util.logging.Logger;
+
+import org.bukkit.entity.Player;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import org.SSoggy.SSoggyPvP.TestServer;
+import org.SSoggy.SSoggyPvP.model.PlayerData;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PvPManagerTest {
 
-    private PvPTogglePlugin plugin;
-    private PvPManager pvpManager;
-    private Logger logger;
-
     @TempDir
-    File tempDir;
+    File folder;
+    private TestServer server;
+    private Player player;
+    private long now = 1_000_000;
 
     @BeforeEach
     void setUp() {
-        plugin = mock(PvPTogglePlugin.class);
-        logger = mock(Logger.class);
-        FileConfiguration config = mock(FileConfiguration.class);
+        server = new TestServer(folder);
+        player = server.join("Steve");
+        server.pvp.setClock(() -> now);
+    }
 
-        when(plugin.getConfig()).thenReturn(config);
-        when(plugin.getLogger()).thenReturn(logger);
-        when(plugin.getDataFolder()).thenReturn(tempDir);
-
-        pvpManager = new PvPManager(plugin);
+    @AfterEach
+    void tearDown() {
+        server.close();
     }
 
     @Test
-    void testLoadDataInvalidUuid() throws IOException {
-        File dataFile = new File(tempDir, "playerdata.yml");
-        String yamlContent = "players:\n" +
-                "  invalid-uuid-format:\n" +
-                "    pvp-enabled: true\n" +
-                "    total-playtime-seconds: 100\n" +
-                "    processed-cycles: 1\n" +
-                "    pvp-debt-seconds: 0\n" +
-                "  " + UUID.randomUUID().toString() + ":\n" +
-                "    pvp-enabled: false\n" +
-                "    total-playtime-seconds: 50\n" +
-                "    processed-cycles: 0\n" +
-                "    pvp-debt-seconds: 10\n";
-        Files.writeString(dataFile.toPath(), yamlContent);
+    void savedDataComesBackUnchanged() {
+        PlayerData data = server.data(player);
+        data.setPvpEnabled(true);
+        data.setTotalPlaytimeSeconds(5000);
+        data.setProcessedCycles(1);
+        data.setCycleProgressSeconds(1400);
+        data.setPvpDebtSeconds(77);
+        data.setScoreboardEnabled(false);
+        server.pvp.saveData();
 
-        pvpManager.loadData();
+        PvPManager reloaded = new PvPManager(server.plugin);
+        reloaded.loadData();
+        PlayerData loaded = reloaded.getPlayerData(player.getUniqueId());
 
-        // Verify invalid UUID was skipped (1 valid UUID loaded)
-        assertEquals(1, pvpManager.getAllPlayerData().size());
-
-        // Verify logger was called for invalid UUID
-        verify(logger).log(eq(java.util.logging.Level.WARNING),
-                eq("Skipping invalid UUID in playerdata.yml: {0}"),
-                eq("invalid-uuid-format"));
+        assertTrue(loaded.isPvpEnabled());
+        assertEquals(5000, loaded.getTotalPlaytimeSeconds());
+        assertEquals(1, loaded.getProcessedCycles());
+        assertEquals(1400, loaded.getCycleProgressSeconds());
+        assertEquals(77, loaded.getPvpDebtSeconds());
+        assertFalse(loaded.isScoreboardEnabled());
+        assertFalse(new File(folder, "playerdata.yml.tmp").exists());
     }
 
     @Test
-    void testCombatTagDisabledByDefault() {
-        org.bukkit.entity.Player player = mock(org.bukkit.entity.Player.class);
-        UUID id = UUID.randomUUID();
-        when(player.getUniqueId()).thenReturn(id);
+    void dataFrom22LoadsWithoutTheNewFields() throws IOException {
+        Files.writeString(folder.toPath().resolve("playerdata.yml"), """
+                players:
+                  not-a-uuid:
+                    pvp-enabled: true
+                  %s:
+                    pvp-enabled: true
+                    total-playtime-seconds: 50
+                    processed-cycles: 0
+                    pvp-debt-seconds: 10
+                """.formatted(player.getUniqueId()));
 
-        pvpManager.tagCombat(player);
+        server.pvp.loadData();
 
-        assertFalse(pvpManager.isInCombat(player));
-        assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
+        assertEquals(1, server.pvp.getTrackedPlayerCount());
+        PlayerData data = server.data(player);
+        assertTrue(data.isPvpEnabled());
+        assertTrue(data.isScoreboardEnabled());
+        assertEquals(PlayerData.PROGRESS_UNKNOWN, data.getCycleProgressSeconds());
+        assertTrue(server.log.stream().anyMatch(line -> line.contains("not-a-uuid")));
     }
 
     @Test
-    void testCombatTagActiveAndExpiry() {
-        FileConfiguration config = plugin.getConfig();
-        when(config.getLong("combat-tag.seconds", 10)).thenReturn(10L);
-        pvpManager.loadConfigValues();
+    void brokenFileIsBackedUpBeforeItIsReplaced() throws IOException {
+        String broken = "players:\n  \"unclosed: {{{\n";
+        Files.writeString(folder.toPath().resolve("playerdata.yml"), broken);
 
-        org.bukkit.entity.Player player = mock(org.bukkit.entity.Player.class);
-        UUID id = UUID.randomUUID();
-        when(player.getUniqueId()).thenReturn(id);
+        server.pvp.loadData();
+        server.pvp.saveData();
 
-        pvpManager.tagCombat(player);
-        assertTrue(pvpManager.isInCombat(player));
-        assertTrue(pvpManager.getCombatRemainingSeconds(player) > 0);
-
-        // expired tag reads as not in combat
-        pvpManager.tagCombatUntil(id, System.currentTimeMillis() - 1000);
-        assertFalse(pvpManager.isInCombat(player));
-
-        // quit clears the tag
-        pvpManager.tagCombatUntil(id, System.currentTimeMillis() + 60_000);
-        pvpManager.clearCombatTag(id);
-        assertFalse(pvpManager.isInCombat(player));
+        File[] backups = folder.listFiles((dir, name) -> name.startsWith("playerdata.yml.broken-"));
+        assertEquals(1, backups.length);
+        assertEquals(broken, Files.readString(backups[0].toPath()));
     }
 
     @Test
-    void testDisablingCombatTagOnReloadClearsExistingTags() {
-        FileConfiguration config = plugin.getConfig();
-        when(config.getLong("combat-tag.seconds", 10)).thenReturn(10L);
-        pvpManager.loadConfigValues();
+    void fileWithoutReadPermissionIsNeverReplaced() throws IOException {
+        File file = new File(folder, "playerdata.yml");
+        Files.writeString(file.toPath(), "players: {}\n");
+        assumeTrue(file.setReadable(false) && !file.canRead(), "needs a file system with permissions, and not root");
 
-        UUID id = UUID.randomUUID();
-        Player player = mock(Player.class);
-        when(player.getUniqueId()).thenReturn(id);
-        pvpManager.tagCombat(player);
-        assertTrue(pvpManager.isInCombat(player));
+        server.pvp.loadData();
+        server.pvp.saveData();
 
-        when(config.getLong("combat-tag.seconds", 10)).thenReturn(0L);
-        pvpManager.loadConfigValues();
-
-        assertFalse(pvpManager.isInCombat(player));
-        assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
+        assertTrue(file.setReadable(true));
+        assertEquals("players: {}\n", Files.readString(file.toPath()));
+        assertTrue(server.log.stream().anyMatch(line -> line.contains("Could not save playerdata.yml")));
     }
 
     @Test
-    void testCombatRemainingRoundsUpPartialSeconds() {
-        final long[] now = {1_000_000L};
-        pvpManager.setClock(() -> now[0]);
-        UUID id = UUID.randomUUID();
-        Player player = mock(Player.class);
-        when(player.getUniqueId()).thenReturn(id);
+    void newPlayersFollowTheConfiguredDefaults() {
+        server.config.set("default-pvp-state", true);
+        server.config.set("scoreboard.default-on", false);
+        PlayerData data = server.pvp.getPlayerData(UUID.randomUUID());
+        assertTrue(data.isPvpEnabled());
+        assertFalse(data.isScoreboardEnabled());
+    }
 
-        pvpManager.tagCombatUntil(id, now[0] + 500);
-        assertTrue(pvpManager.isInCombat(player));
-        assertEquals(1, pvpManager.getCombatRemainingSeconds(player));
+    @Test
+    void combatTagExpiresAndRoundsUp() {
+        assertFalse(server.pvp.isInCombat(player));
+        server.pvp.tagCombat(player);
+        assertEquals(10, server.pvp.getCombatRemainingSeconds(player));
+        now += 9_500;
+        assertEquals(1, server.pvp.getCombatRemainingSeconds(player));
+        now += 500;
+        assertFalse(server.pvp.isInCombat(player));
+    }
 
-        // advance the controlled clock past the deadline
-        now[0] += 1_000;
-        assertEquals(0, pvpManager.getCombatRemainingSeconds(player));
-        assertFalse(pvpManager.isInCombat(player));
+    @Test
+    void pruningKeepsLiveTags() {
+        server.pvp.tagCombat(player);
+        now += 5_000;
+        server.pvp.removeExpiredCombatTags();
+        assertTrue(server.pvp.isInCombat(player));
+    }
+
+    @Test
+    void turningTheTagOffFreesTaggedPlayers() {
+        server.pvp.tagCombat(player);
+        server.config.set("combat-tag.seconds", 0);
+        server.pvp.loadConfigValues();
+        assertFalse(server.pvp.isInCombat(player));
+    }
+
+    @Test
+    void savesRequestedTogetherShareOneTask() {
+        server.pvp.requestSave();
+        server.pvp.requestSave();
+        verify(server.scheduler, times(1)).runTaskLaterAsynchronously(any(), any(Runnable.class), anyLong());
+        server.pvp.saveData();
+        server.pvp.requestSave();
+        verify(server.scheduler, times(2)).runTaskLaterAsynchronously(any(), any(Runnable.class), anyLong());
+    }
+
+    @Test
+    void zoneAndDebtForcePvp() {
+        assertFalse(server.pvp.isEffectivePvPEnabled(player));
+        server.data(player).setPvpDebtSeconds(5);
+        assertTrue(server.pvp.isForcedByDebt(player));
+        assertTrue(server.pvp.isEffectivePvPEnabled(player));
+
+        when(player.hasPermission("pvptoggle.bypass")).thenReturn(true);
+        assertFalse(server.pvp.isEffectivePvPEnabled(player));
+
+        server.createZone("arena", server.world);
+        TestServer.place(player, server.world, 105, 64, 105);
+        assertTrue(server.pvp.isForcedByZone(player)); // bypass is for playtime only
     }
 }

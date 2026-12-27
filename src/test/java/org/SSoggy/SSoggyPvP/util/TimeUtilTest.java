@@ -42,10 +42,10 @@ class TimeUtilTest {
     }
 
     @Test
-    void testOverflowGuard() {
-        assertEquals(-1, TimeUtil.parseDuration("99999999999999999999d"));
-        assertEquals(-1, TimeUtil.parseDuration("9223372036854775807s1s")); // addition overflow
-        assertEquals(Long.MAX_VALUE, TimeUtil.parseDuration("9223372036854775807s0s")); // boundary stays valid
-        assertEquals(-1, TimeUtil.parseDuration("9223372036854775807h")); // multiplication overflow
+    void testRejectsAbsurdlyLongDurations() {
+        assertEquals(3650L * 86400, TimeUtil.parseDuration("3650d"));
+        assertEquals(-1, TimeUtil.parseDuration("3651d"));
+        assertEquals(-1, TimeUtil.parseDuration("99999999999999999999"));
+        assertEquals(-1, TimeUtil.parseDuration("999999999999d999999999999d"));
     }
 }

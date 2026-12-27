@@ -1,8 +1,7 @@
 ---
 name: Bug Report
 about: Report something that is not working as expected
-description: 'Describe the bug, what you expected, and how to reproduce it'
-title: '🐛 '
+title: ''
 labels: bug
 ---
 

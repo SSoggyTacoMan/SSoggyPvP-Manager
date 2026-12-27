@@ -1,62 +1,64 @@
 ---
 layout: default
-title: Installation Guide
-description: Install SSoggyPvP-Manager on a Bukkit-compatible server
+title: Installation
+description: Install or upgrade SSoggyPvP-Manager
 ---
-
-This guide covers plugin installation, first startup, and basic validation.
 
 ## Requirements
 
-- Minecraft 1.20 or newer
-- Java 17 or newer
-- Bukkit, Spigot, Paper, or Purpur
-- Maven 3.6+ if building from source
+| Minecraft | Java |
+| --------- | ---- |
+| 1.20.1 - 1.20.4 | 17 or newer |
+| 1.20.5 - 1.21.11 | 21 or newer |
+| 26.1 - 26.4.1 | 25 or newer |
 
-## Download or Build
+Use Paper, Purpur or Spigot. Fabric, Forge, NeoForge and Folia are not supported, see the [FAQ](faq).
 
-### From Releases
+## Install
 
-Download the latest jar from [GitHub Releases]({{ site.github.repository_url }}/releases).
+1. Download the jar from [GitHub Releases]({{ site.github.repository_url }}/releases/latest).
+2. Put it in `plugins/`.
+3. Restart the server.
 
-### From Source
+The plugin creates its files in `plugins/SSoggyPvP-Manager/`:
+
+- `config.yml`: settings and messages
+- `playerdata.yml`: each player's toggle, playtime and debt
+- `zones.yml`: forced PvP zones, created with your first zone
+
+## Decide about playtime debt
+
+Playtime debt is **on by default**: every 60 minutes played adds 20 minutes of forced PvP. If you only want the toggle and zones, set this and run `/pvpadmin reload`:
+
+```yaml
+playtime:
+  enabled: false
+```
+
+## Create your first zone
+
+1. Run `/pvpadmin wand`.
+2. Left click a corner block, then right click the opposite one.
+3. Run `/pvpadmin zone create arena`.
+
+## Upgrade from PolarPvP-Manager
+
+Up to version 2.2 the plugin was called PolarPvP-Manager.
+
+1. Stop the server.
+2. Delete the PolarPvP-Manager jar and add the new one.
+3. Start the server.
+
+If `plugins/SSoggyPvP-Manager/` has no config, zones or player data yet, they are copied from `plugins/PolarPvP-Manager/`. The old folder is not changed. Permissions have the same names as before. Wands from the old version stop working, so get a new one with `/pvpadmin wand`.
+
+New settings are not added to an existing `config.yml`. They use their default until you add them, see [Configuration](configuration).
+
+## Build from source
 
 ```bash
 git clone {{ site.github.repository_url }}.git
 cd SSoggyPvP-Manager
-mvn clean package
+mvn clean verify
 ```
 
-The jar will be produced in `target/`, typically as `SSoggyPvP-Manager-<version>.jar`.
-
-## Install on Your Server
-
-1. Stop the server.
-2. Copy the jar into `plugins/`.
-3. Start the server.
-4. Wait for the plugin to generate its default config files.
-5. Stop the server again if you want to make initial config changes before players join.
-
-## Generated Files
-
-SSoggyPvP-Manager stores its data in the plugin directory:
-
-- `config.yml` for behavior and messages
-- `playerdata.yml` for player PvP state, playtime, and debt
-- `zones.yml` for forced PvP zone definitions
-
-## First Validation
-
-After startup, verify:
-
-1. The plugin loads without errors in console.
-2. `/pvp status` works for a player.
-3. `/pvpadmin reload` works for an admin.
-4. `/pvpadmin wand` gives the configured wand item.
-
-## Common Installation Mistakes
-
-- Running on Java older than 17
-- Using an unsupported server jar
-- Forgetting to grant `pvptoggle.admin` to staff
-- Editing config values and not reloading with `/pvpadmin reload`
+The plugin is `target/SSoggyPvP-Manager-<version>.jar`.

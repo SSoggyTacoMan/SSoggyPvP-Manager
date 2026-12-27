@@ -1,8 +1,7 @@
 package org.SSoggy.SSoggyPvP.command;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Locale;
 
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -11,13 +10,17 @@ import org.bukkit.entity.Player;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.gui.PvPMenu;
+import org.SSoggy.SSoggyPvP.manager.PvPManager;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
+import org.SSoggy.SSoggyPvP.util.CommandUtil;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
 import org.SSoggy.SSoggyPvP.util.SoundUtil;
+import org.SSoggy.SSoggyPvP.util.StatusLines;
 
-// /pvp on|off|toggle|status|menu|board
 public class PvPCommand implements TabExecutor {
+
+    private static final List<String> SUBCOMMANDS = List.of("on", "off", "toggle", "status", "menu", "board");
 
     private final PvPTogglePlugin plugin;
 
@@ -28,35 +31,72 @@ public class PvPCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            MessageUtil.send(sender, "&cThis command can only be used by players.");
+            send(sender, "messages.players-only");
             return true;
         }
-
-        if (args.length == 0) {
-            showStatus(player);
-            return true;
-        }
-
-        switch (args[0].toLowerCase()) {
-            case "on"     -> toggleOn(player);
-            case "off"    -> toggleOff(player);
+        switch (args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT)) {
+            case "on" -> turnOn(player);
+            case "off" -> turnOff(player);
             case "toggle" -> toggle(player);
             case "status" -> showStatus(player);
             case "menu", "gui" -> openMenu(player);
-            case "board"  -> toggleBoard(player);
-            default       -> sendUsage(player, label);
+            case "board" -> toggleBoard(player);
+            default -> MessageUtil.send(player, "&cUsage: /" + label + " <" + String.join("|", SUBCOMMANDS) + ">");
         }
         return true;
     }
 
-    private void sendUsage(Player player, String label) {
-        MessageUtil.send(player, "&cUsage: /" + label + " <on|off|toggle|status|menu|board>");
+    public void toggle(Player player) {
+        if (plugin.getPvPManager().getPlayerData(player.getUniqueId()).isPvpEnabled()) {
+            turnOff(player);
+        } else {
+            turnOn(player);
+        }
+    }
+
+    private void turnOn(Player player) {
+        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
+        if (plugin.getPvPManager().isForcedPvP(player)) {
+            send(player, "messages.pvp-already-forced");
+        } else if (data.isPvpEnabled()) {
+            send(player, "messages.pvp-already-on");
+        } else {
+            setPvp(player, data, true);
+        }
+    }
+
+    private void turnOff(Player player) {
+        PvPManager pvp = plugin.getPvPManager();
+        PlayerData data = pvp.getPlayerData(player.getUniqueId());
+        if (pvp.isForcedByZone(player)) {
+            send(player, "messages.pvp-forced-zone");
+        } else if (pvp.isForcedByDebt(player)) {
+            send(player, "messages.pvp-forced-playtime", "%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
+        } else if (!data.isPvpEnabled()) {
+            send(player, "messages.pvp-already-off");
+        } else if (pvp.isInCombat(player)) {
+            send(player, "messages.in-combat", "%time%", MessageUtil.formatTime(pvp.getCombatRemainingSeconds(player)));
+        } else {
+            setPvp(player, data, false);
+        }
+    }
+
+    private void setPvp(Player player, PlayerData data, boolean enabled) {
+        data.setPvpEnabled(enabled);
+        String key = enabled ? "messages.pvp-enabled" : "messages.pvp-disabled";
+        send(player, key);
+        MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), key));
+        SoundUtil.playConfigured(player, plugin.getConfig(), enabled ? "toggle-on" : "toggle-off");
+    }
+
+    private void showStatus(Player player) {
+        send(player, "status.header");
+        StatusLines.build(plugin, player).forEach(player::sendMessage);
     }
 
     private void openMenu(Player player) {
-        if (!plugin.getConfig().getBoolean("gui.enabled", true)) {
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.gui-disabled",
-                    "&cThe PvP menu is disabled on this server."));
+        if (!plugin.getConfig().getBoolean("gui.enabled")) {
+            send(player, "messages.gui-disabled");
             return;
         }
         SoundUtil.playConfigured(player, plugin.getConfig(), "gui-click");
@@ -64,125 +104,23 @@ public class PvPCommand implements TabExecutor {
     }
 
     private void toggleBoard(Player player) {
+        if (!plugin.getScoreboardManager().isEnabled()) {
+            send(player, "messages.board-unavailable");
+            return;
+        }
         PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-        boolean enabled = !data.isScoreboardEnabled();
-        data.setScoreboardEnabled(enabled);
+        data.setScoreboardEnabled(!data.isScoreboardEnabled());
         plugin.getScoreboardManager().updatePlayer(player);
-        MessageUtil.send(player, enabled
-                ? "&aScoreboard sidebar enabled."
-                : "&cScoreboard sidebar disabled.");
+        send(player, data.isScoreboardEnabled() ? "messages.board-on" : "messages.board-off");
         SoundUtil.playConfigured(player, plugin.getConfig(), "gui-click");
     }
 
-    public void toggle(Player player) {
-        if (plugin.getPvPManager().getPlayerData(player.getUniqueId()).isPvpEnabled()) {
-            toggleOff(player);
-        } else {
-            toggleOn(player);
-        }
-    }
-
-    private void toggleOn(Player player) {
-        if (plugin.getPvPManager().isForcedPvP(player)) {
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-already-forced",
-                    "&7PvP is already &cforced on &7for you right now."));
-            return;
-        }
-        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-        if (data.isPvpEnabled()) {
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-already-on",
-                    "&7Your PvP is already &aenabled&7."));
-            return;
-        }
-        data.setPvpEnabled(true);
-        String msg = ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-enabled",
-                "&a&l⚔ PvP has been enabled!");
-        MessageUtil.send(player, msg);
-        MessageUtil.sendActionBar(player, msg);
-        SoundUtil.playConfigured(player, plugin.getConfig(), "toggle-on");
-    }
-
-    private void toggleOff(Player player) {
-        // prevent toggling off while forced
-        if (plugin.getPvPManager().isForcedPvP(player)) {
-            if (plugin.getZoneManager().isInForcedPvPZone(player.getLocation())) {
-                MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-forced-zone",
-                        "&4&l⚠ &cYou're in a &4forced PvP zone&c! You can't disable PvP here."));
-            } else {
-                PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-                MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-forced-playtime",
-                        "&4&l⚠ &cForced PvP active! &f%time% &cremaining.")
-                        .replace("%time%", MessageUtil.formatTime(data.getPvpDebtSeconds())));
-            }
-            return;
-        }
-
-        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-        if (!data.isPvpEnabled()) {
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-already-off",
-                    "&7Your PvP is already &cdisabled&7."));
-            return;
-        }
-        // combat tag: can't disable PvP right after being in a fight
-        if (plugin.getPvPManager().isInCombat(player)) {
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.in-combat",
-                    "&c&l⚔ &cYou are in combat! You can't disable PvP for &f%time%&c.")
-                    .replace("%time%", MessageUtil.formatTime(plugin.getPvPManager().getCombatRemainingSeconds(player))));
-            return;
-        }
-        data.setPvpEnabled(false);
-        String msg = ConfigUtil.getMessage(plugin.getConfig(), "messages.pvp-disabled",
-                "&c⚔ PvP has been disabled.");
-        MessageUtil.send(player, msg);
-        MessageUtil.sendActionBar(player, msg);
-        SoundUtil.playConfigured(player, plugin.getConfig(), "toggle-off");
-    }
-
-    private void showStatus(Player player) {
-        PlayerData data    = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-        boolean effective  = plugin.getPvPManager().isEffectivePvPEnabled(player);
-        boolean forced     = plugin.getPvPManager().isForcedPvP(player);
-
-        MessageUtil.send(player, "&6&l══════ PvP Status ══════");
-        MessageUtil.send(player, "&7PvP: " + (effective ? "&a✓ Enabled" : "&c✗ Disabled"));
-        MessageUtil.send(player, "&7Manual toggle: " + (data.isPvpEnabled() ? "&aOn" : "&cOff"));
-
-        if (forced) {
-            MessageUtil.send(player, "&7Forced: &c&lYes");
-            if (plugin.getZoneManager().isInForcedPvPZone(player.getLocation())) {
-                MessageUtil.send(player, "&7  Reason: &eForced PvP Zone");
-            }
-            if (data.getPvpDebtSeconds() > 0) {
-                MessageUtil.send(player, "&7  Playtime debt: &f" + MessageUtil.formatTime(data.getPvpDebtSeconds()));
-            }
-        }
-
-        if (plugin.getPvPManager().isInCombat(player)) {
-            MessageUtil.send(player, "&7In combat: &cYes &7(" + MessageUtil.formatTime(
-                    plugin.getPvPManager().getCombatRemainingSeconds(player)) + " left)");
-        } else if (!forced && !player.hasPermission("pvptoggle.bypass")) {
-            // show how long until the next playtime cycle forces PvP
-            // counted from the next unprocessed milestone so a changed cycle length stays correct
-            long cycle = plugin.getPlaytimeManager().getCycleSeconds();
-            if (cycle > 0) {
-                long remaining = Math.max(0,
-                        (data.getProcessedCycles() + 1L) * cycle - data.getTotalPlaytimeSeconds());
-                MessageUtil.send(player, "&7Next forced PvP in: &f" + MessageUtil.formatTime(remaining));
-            }
-        }
-
-        MessageUtil.send(player, "&7Total playtime: &f" + MessageUtil.formatTime(data.getTotalPlaytimeSeconds()));
-        MessageUtil.send(player, "&7Scoreboard: " + (data.isScoreboardEnabled() ? "&aOn" : "&cOff")
-                + " &7(menu: " + (plugin.getConfig().getBoolean("gui.enabled", true) ? "&a/pvp menu" : "&cdisabled") + "&7)");
+    private void send(CommandSender receiver, String key, String... placeholders) {
+        MessageUtil.send(receiver, ConfigUtil.getMessage(plugin.getConfig(), key, placeholders));
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) {
-            return Stream.of("on", "off", "toggle", "status", "menu", "board")
-                    .filter(s -> s.startsWith(args[0].toLowerCase()))
-                    .toList();
-        }
-        return Collections.emptyList();
+        return args.length == 1 ? CommandUtil.complete(args[0], SUBCOMMANDS) : List.of();
     }
 }

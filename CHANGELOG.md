@@ -1,55 +1,53 @@
 # Changelog
 
-All notable changes to SSoggyPvP-Manager are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
-## [2.3.0] - 2026-12-12
+## [2.3.0] - 2026-12-27
 
-### Fixed
-- Test suite no longer fails to compile (`MessageUtilTest` ambiguous overload), CI builds are green again
-- TNT and lingering potions now respect the PvP toggle (previously bypassed it)
-- Zone enter/exit detection now also triggers on world changes (teleports to identical block coordinates were missed)
-- Zone names are validated (1-32 chars of letters/digits/`-`/`_`), preventing YAML path corruption in `zones.yml`
-- Console no longer gets a double message when running `/pvp` from console
-- Removed the invalid `api:` key from `plugin.yml`
-- Update checker now sends a `User-Agent` header
-- `/pvpadmin reload` now applies a changed `save-interval` immediately
+The plugin is now called SSoggyPvP-Manager (it was PolarPvP-Manager). Delete the old jar when you
+upgrade. Your config, zones and player data are copied from `plugins/PolarPvP-Manager` on the first start.
 
 ### Added
-- `/pvp toggle` subcommand
-- Boss bar countdown while forced PvP debt is active (`playtime.bossbar.*`)
-- Boss bar shown while inside a forced PvP zone (`zone-bossbar.*`)
-- Live particle preview of the wand selection while holding the wand (`zone-preview.*`)
-- `/pvpadmin player <name> setpvp <on|off>` to set a player's toggle directly
-- New-player grace period (`playtime.new-player-grace-minutes`) — cycles during grace add no debt
-- `check-for-updates` toggle for the GitHub update checker
-- CI workflow (build + tests on every push/PR) with README badges; config.yml got a quick-setup header
-- Kill feed (`kill-feed.enabled`, `messages.kill-feed`) broadcasting PvP kills with coordinates, and a
-  distinct `messages.forced-death` announcement when a forced-PvP player dies
-- Combat tag (`combat-tag.seconds`): any player-vs-player attack tags both players and blocks
-  `/pvp off` for the configured time (`messages.in-combat` with %time%); shown in `/pvp status`
-- New in-game UI: `/pvp menu` clickable GUI (live toggle button, status, zone indicator, refreshes
-  while open), `/pvp board` persistent scoreboard sidebar, and screen titles on zone-enter and
-  debt start/end (`gui.*`, `scoreboard.*`, `titles.*`)
-- Zone creation reports the zone size; zone list shows the zone count
-- Configurable sounds for toggles, zone enter/exit, and debt start/end (`sounds.*`)
-- Playtime debt customization: `debt-ratio-seconds-per-minute`, `max-debt-seconds`, `announce-debt`, `actionbar-countdown`, `chat-reminder-interval`
-- All player-facing messages are now config-driven with `%time%` / `%x%` / `%y%` / `%z%` placeholders
-- `/pvp status` shows a countdown to the next forced PvP cycle
-- `setdebt` accepts durations like `300`, `20m`, `1h30m`
-- Zone list shows the zone count, zone info shows the zone size, tab completion suggests debt durations
-- Configurable wand display name (`zone-wand-name`)
-- Issue templates and Dependabot config
+- Works on Minecraft 1.20.1 up to 26.4.1 with one jar
+- `/pvp toggle`, `/pvp menu` (clickable menu) and `/pvp board` (sidebar)
+- Combat tag: after a hit between players, neither can use `/pvp off` for `combat-tag.seconds`. Logging out does not clear it
+- Kill feed, and an announcement when someone dies while PvP is forced on them (`kill-feed`)
+- Boss bars for zones and playtime debt, screen titles, sounds, and an outline of the wand selection
+- Playtime debt options (#9): turn it off, disabled worlds, debt per minute played, maximum debt, grace
+  period for new players, how many players count as "alone", solo rules, AFK pause, no progress while in debt,
+  and less debt for kills and deaths
+- `/pvpadmin player <name> setpvp <on|off>`, and durations such as `20m` or `1h30m` for `setdebt`
+- `/pvp status` shows when the next forced PvP starts
+- Messages to players, except command usage, are in `config.yml`. Set one to `""` to turn it off
+- Optional error reporting to your own Sentry project (`SENTRY_DSN`), off by default
 
-### Removed
-- Temporary `/pvpadmin simtime` test command (issue #17)
-- Leftover `pr_description.md` / `PR_DESCRIPTION.md` duplicates from the repo root
+### Fixed
+- TNT, end crystals, lingering clouds, poison and other harmful potions, and burning arrows got around the PvP toggle
+- Entering or leaving a zone went unnoticed after a teleport, respawn or login, and when a zone was created, deleted or
+  reloaded around a player
+- Changing the cycle length gave players debt for all their past playtime at once, or stopped forced PvP for a long time
+- An unreadable `playerdata.yml` or `zones.yml` was overwritten with empty data. A copy is now kept
+- A crash or a slow automatic save could leave a damaged or outdated file
+- Automatic saves overwrote changes made to `zones.yml` by hand
+- A zone with missing coordinates in `zones.yml` was placed at 0, 0, 0. It is now skipped with a warning
+- `save-interval: 0` saved every tick
+- `/pvpadmin reload` did not pick up a new `save-interval`
+- Zone names could break `zones.yml`. They are now limited to 32 letters, digits, `-` and `_`
+- `messages.no-permission` was never shown
+- The update check did not understand tags such as `v.2.2.0`
+- Wand selections stayed in memory after a player left
 
 ### Changed
-- Wand selection is cleared after a successful zone creation
-- Docs (README, MODRINTH.md, docs site) updated and polished
+- The wand is recognised by a hidden tag instead of its name. Get a new one with `/pvpadmin wand`
+- `minutes-per-cycle` and `forced-seconds` replace `hours-per-cycle` and `forced-minutes`. The old settings still work
+- A blocked attacker is told why at most once per second
 
-## [2.2.0] - previous release
+### Removed
+- The `/pvpadmin simtime` test command (#17)
 
-See the GitHub releases page for earlier history.
+## [2.2.0] - 2026-03-13
+
+- Releases are built automatically and include the plugin jar
+
+Older versions are on the [releases page](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/releases).

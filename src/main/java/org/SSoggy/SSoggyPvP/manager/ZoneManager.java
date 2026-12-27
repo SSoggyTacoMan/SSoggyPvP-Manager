@@ -1,14 +1,15 @@
 package org.SSoggy.SSoggyPvP.manager;
 
+import java.io.File;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
-import java.util.List;
+import java.util.regex.Pattern;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -18,225 +19,167 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.model.PvPZone;
-import org.SSoggy.SSoggyPvP.util.YamlUtil;
+import org.SSoggy.SSoggyPvP.util.YamlStore;
 
 public class ZoneManager {
 
+    private static final String ZONES_FILE = "zones.yml";
+    private static final List<String> COORDINATE_KEYS = List.of("x1", "y1", "z1", "x2", "y2", "z2");
+    // zone names become YAML keys, so restrict them to safe characters
+    private static final Pattern ZONE_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_-]{1,32}");
+
     private final PvPTogglePlugin plugin;
-    private final Map<String, PvPZone> zones = new LinkedHashMap<>();      // key = lowercase name
-    private volatile Collection<PvPZone> zoneList = List.of();
-    private final Map<UUID, Location[]> selections = new HashMap<>();      // [0]=pos1, [1]=pos2
-    
-    // lru cache for zone lookups with automatic eviction
-    // wrapped in synchronizedMap for thread-safety across all operations
-    private final Map<String, Boolean> zoneCache = Collections.synchronizedMap(
-        new LinkedHashMap<String, Boolean>(10000, 0.75f, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
-                return size() > 10000; // lru eviction when cache exceeds 10k entries
-            }
-        }
-    );
-    // sync writes to the zone file
-    private final Object saveLock = new Object();
+    private final Map<UUID, Location[]> selections = new HashMap<>(); // [0]=pos1, [1]=pos2
+    private final Object lock = new Object(); // guards zones, dirty and zones.yml
+    private final Map<String, PvPZone> zones = new LinkedHashMap<>(); // key = lowercase name
+    private volatile List<PvPZone> zoneList = List.of();
+    private boolean dirty; // zones changed since the last read or write of zones.yml
 
     public ZoneManager(PvPTogglePlugin plugin) {
         this.plugin = plugin;
     }
-    
-    private void clearZoneCache() {
-        zoneCache.clear();
-    }
-    
-    private String getLocationCacheKey(Location loc) {
-        World world = loc.getWorld();
-        if (world == null) {
-            return "null:0:0:0"; // fallback for null worlds
-        }
-        String worldName = world.getName();
-        // pre-allocate capacity: world name plus delimiters and coordinates (30 extra chars for colons and coords)
-        return new StringBuilder(worldName.length() + 30)
-            .append(worldName)
-            .append(':')
-            .append(loc.getBlockX())
-            .append(':')
-            .append(loc.getBlockY())
-            .append(':')
-            .append(loc.getBlockZ())
-            .toString();
-    }
 
-    // set wand selection
     public void setPosition(UUID playerId, int positionIndex, Location loc) {
         selections.computeIfAbsent(playerId, k -> new Location[2])[positionIndex] = loc.clone();
     }
 
-    // get wand selection
     public Location[] getSelection(UUID playerId) {
         return selections.get(playerId);
     }
 
-    // zone names become YAML keys, so restrict them to safe characters
-    private static final java.util.regex.Pattern ZONE_NAME_PATTERN =
-            java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{1,32}$");
+    public void clearSelection(UUID playerId) {
+        selections.remove(playerId);
+    }
+
+    /** Drops selections that point into a world that is going away. */
+    public void clearSelectionsIn(World world) {
+        selections.values().removeIf(sel ->
+                (sel[0] != null && world.equals(sel[0].getWorld())) || (sel[1] != null && world.equals(sel[1].getWorld())));
+    }
 
     public static boolean isValidZoneName(String name) {
         return name != null && ZONE_NAME_PATTERN.matcher(name).matches();
     }
 
+    /** Creates a zone from the player's wand selection and consumes that selection. */
     public boolean createZone(String name, UUID playerUUID) {
         if (!isValidZoneName(name)) return false;
         Location[] selection = selections.get(playerUUID);
         if (selection == null || selection[0] == null || selection[1] == null) return false;
-        World worldA = selection[0].getWorld();
-        World worldB = selection[1].getWorld();
-        if (worldA == null || worldB == null) return false;
-        if (!worldA.getName().equals(worldB.getName())) return false;
+        World world = selection[0].getWorld();
+        if (world == null || !world.equals(selection[1].getWorld())) return false;
 
-        PvPZone zone = new PvPZone(name, worldA.getName(), new PvPZone.Corners(
+        PvPZone zone = new PvPZone(name, world.getName(), new PvPZone.Corners(
                 selection[0].getBlockX(), selection[0].getBlockY(), selection[0].getBlockZ(),
                 selection[1].getBlockX(), selection[1].getBlockY(), selection[1].getBlockZ()));
-        synchronized (saveLock) {
-            zones.put(name.toLowerCase(), zone);
+        synchronized (lock) {
+            zones.put(key(name), zone);
             zoneList = List.copyOf(zones.values());
-            clearZoneCache(); // clear cache when zones change
+            dirty = true;
         }
-        selections.remove(playerUUID); // selection consumed
+        selections.remove(playerUUID);
         saveZonesAsync();
         return true;
     }
 
-    /** Clears a player's wand selection without creating a zone. */
-    public void clearSelection(UUID playerId) {
-        selections.remove(playerId);
-    }
-
     public boolean deleteZone(String name) {
-        boolean removed;
-        synchronized (saveLock) {
-            removed = zones.remove(name.toLowerCase()) != null;
-            if (removed) {
-                zoneList = List.copyOf(zones.values());
-                clearZoneCache(); // clear cache when zones change
-            }
+        synchronized (lock) {
+            if (zones.remove(key(name)) == null) return false;
+            zoneList = List.copyOf(zones.values());
+            dirty = true;
         }
-        if (removed) {
-            saveZonesAsync();
-            return true;
-        }
-        return false;
+        saveZonesAsync();
+        return true;
     }
 
     public PvPZone getZone(String name) {
-        return zones.get(name.toLowerCase());
-    }
-
-    /** Returns the first forced zone containing the location, or null. */
-    public PvPZone getZoneAt(Location location) {
-        if (location == null) return null;
-        for (PvPZone zone : zoneList) {
-            if (zone.contains(location)) return zone;
+        synchronized (lock) {
+            return zones.get(key(name));
         }
-        return null;
     }
 
     public Collection<PvPZone> getZones() {
         return zoneList;
     }
 
-    public Set<String> getZoneNames() {
-        synchronized (saveLock) {
-            return Collections.unmodifiableSet(
-                    new java.util.LinkedHashSet<>(zones.keySet()));
+    public List<String> getZoneNames() {
+        return zoneList.stream().map(PvPZone::getName).toList();
+    }
+
+    /** Returns the first forced zone containing the location, or null. */
+    public PvPZone getZoneAt(Location location) {
+        for (PvPZone zone : zoneList) {
+            if (zone.contains(location)) return zone;
         }
+        return null;
     }
 
     public boolean isInForcedPvPZone(Location location) {
-        if (location == null || location.getWorld() == null) return false;
-        
-        // check cache first
-        String cacheKey = getLocationCacheKey(location);
-        Boolean cached = zoneCache.get(cacheKey);
-        if (cached != null) {
-            return cached;
-        }
-        
-        // not in cache, check all zones (thread-safe using volatile immutable list)
-        boolean inZone = false;
-        for (PvPZone zone : zoneList) {
-            if (zone.contains(location)) {
-                inZone = true;
-                break;
-            }
-        }
-        
-        // cache the result
-        zoneCache.put(cacheKey, inZone);
-        
-        return inZone;
+        return getZoneAt(location) != null;
     }
 
-    // zones.yml i/o
-
+    /** Reads zones.yml. Keeps the zones already in memory when the file cannot be read. */
     public void loadZones() {
-        ConfigurationSection section = YamlUtil.loadSection(plugin.getDataFolder(), "zones.yml", "zones");
-        if (section == null) return;
+        synchronized (lock) {
+            // a zone created moments ago may still be waiting for its async save
+            saveZones();
+            YamlConfiguration config = YamlStore.load(zonesFile(), plugin.getLogger());
+            if (config == null) return;
 
-        int loadedCount;
-        synchronized (saveLock) {
-            // clear existing zones to remove any deleted from zones.yml
             zones.clear();
-            
-            for (String key : section.getKeys(false)) {
-                ConfigurationSection zoneSection = section.getConfigurationSection(key);
-                if (zoneSection == null) continue;
-                zones.put(key.toLowerCase(), new PvPZone(
-                        zoneSection.getString("name", key),
-                        zoneSection.getString("world", "world"),
-                        new PvPZone.Corners(
-                                zoneSection.getInt("x1"), zoneSection.getInt("y1"), zoneSection.getInt("z1"),
-                                zoneSection.getInt("x2"), zoneSection.getInt("y2"), zoneSection.getInt("z2"))
-                ));
+            ConfigurationSection section = config.getConfigurationSection("zones");
+            if (section != null) {
+                for (String key : section.getKeys(false)) {
+                    PvPZone zone = readZone(key, section.getConfigurationSection(key));
+                    if (zone != null) zones.put(key(key), zone);
+                }
             }
-            loadedCount = zones.size();
             zoneList = List.copyOf(zones.values());
-            clearZoneCache(); // clear cache when zones are reloaded
+            plugin.getLogger().log(Level.INFO, "Loaded {0} PvP zone(s).", zones.size());
         }
-        plugin.getLogger().log(Level.INFO, "Loaded {0} PvP zone(s).", loadedCount);
     }
 
+    private PvPZone readZone(String key, ConfigurationSection section) {
+        if (section == null || !section.isString("world") || !COORDINATE_KEYS.stream().allMatch(section::isInt)) {
+            plugin.getLogger().log(Level.WARNING,
+                    "Skipping zone ''{0}'' in zones.yml: it needs a world and whole-number x1 y1 z1 x2 y2 z2.", key);
+            return null;
+        }
+        return new PvPZone(section.getString("name", key), section.getString("world"), new PvPZone.Corners(
+                section.getInt("x1"), section.getInt("y1"), section.getInt("z1"),
+                section.getInt("x2"), section.getInt("y2"), section.getInt("z2")));
+    }
+
+    /** Writes zones.yml if zones changed in game, so hand edits are never overwritten by an autosave. */
     public void saveZones() {
-        synchronized (saveLock) {
-            YamlUtil.saveConfig(buildZonesConfig(zones), plugin.getDataFolder(), "zones.yml",
-                    plugin.getLogger(), "Failed to save zones");
+        synchronized (lock) {
+            if (!dirty) return;
+            YamlConfiguration config = new YamlConfiguration();
+            for (Map.Entry<String, PvPZone> entry : zones.entrySet()) {
+                PvPZone zone = entry.getValue();
+                String path = "zones." + entry.getKey();
+                config.set(path + ".name", zone.getName());
+                config.set(path + ".world", zone.getWorldName());
+                config.set(path + ".x1", zone.getX1());
+                config.set(path + ".y1", zone.getY1());
+                config.set(path + ".z1", zone.getZ1());
+                config.set(path + ".x2", zone.getX2());
+                config.set(path + ".y2", zone.getY2());
+                config.set(path + ".z2", zone.getZ2());
+            }
+            dirty = !YamlStore.save(config, zonesFile(), plugin.getLogger());
         }
     }
 
     private void saveZonesAsync() {
-        // snapshot zones under synchronization to prevent ConcurrentModificationException
-        final Map<String, PvPZone> zoneSnapshot;
-        synchronized (saveLock) {
-            zoneSnapshot = new LinkedHashMap<>(zones);
-        }
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () ->
-                YamlUtil.saveConfig(buildZonesConfig(zoneSnapshot), plugin.getDataFolder(), "zones.yml",
-                        plugin.getLogger(), "Failed to save zones"));
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, this::saveZones);
     }
 
-    private static YamlConfiguration buildZonesConfig(Map<String, PvPZone> zoneMap) {
-        YamlConfiguration config = new YamlConfiguration();
-        for (Map.Entry<String, PvPZone> entry : zoneMap.entrySet()) {
-            PvPZone zone = entry.getValue();
-            String path = "zones." + entry.getKey();
-            config.set(path + ".name",  zone.getName());
-            config.set(path + ".world", zone.getWorldName());
-            config.set(path + ".x1", zone.getX1());
-            config.set(path + ".y1", zone.getY1());
-            config.set(path + ".z1", zone.getZ1());
-            config.set(path + ".x2", zone.getX2());
-            config.set(path + ".y2", zone.getY2());
-            config.set(path + ".z2", zone.getZ2());
-        }
-        return config;
+    private File zonesFile() {
+        return new File(plugin.getDataFolder(), ZONES_FILE);
+    }
+
+    private static String key(String name) {
+        return name.toLowerCase(Locale.ROOT);
     }
 }

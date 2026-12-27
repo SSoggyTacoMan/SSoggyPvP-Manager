@@ -1,5 +1,5 @@
-title: SSoggyPvP-Manager Documentation
-description: PvP toggle plugin with forced zones and playtime-based PvP enforcement
+title: SSoggyPvP-Manager
+description: Per-player PvP toggle, forced PvP zones and playtime debt for Paper, Purpur and Spigot
 baseurl: "/SSoggyPvP-Manager"
 url: ""
 theme: jekyll-theme-cayman

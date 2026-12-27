@@ -22,8 +22,7 @@ public final class MessageUtil {
 
     public static void sendActionBar(Player player, String message) {
         if (message == null || message.isEmpty()) return;
-        String colored = ChatColor.translateAlternateColorCodes('&', message);
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(colored));
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(colorize(message)));
     }
 
     public static String formatTime(long totalSeconds) {
