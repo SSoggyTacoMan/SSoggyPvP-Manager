@@ -82,6 +82,13 @@ class BundledConfigTest {
     }
 
     @Test
+    void docsShowTheSameConfig() throws IOException {
+        String docs = Files.readString(Path.of("../docs/configuration.md"));
+        String config = Files.readString(Path.of("src/main/resources/ssoggypvp/config.yml"));
+        assertTrue(docs.contains("```yaml\n" + config.strip() + "\n```"), "copy config.yml into docs/configuration.md");
+    }
+
+    @Test
     void everyReasonHasWords() {
         for (PvPState.Reason reason : PvPState.Reason.values()) {
             if (reason != PvPState.Reason.TOGGLE) assertFalse(config.text(reason.messageKey).isEmpty(), reason.name());

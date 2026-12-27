@@ -64,7 +64,11 @@ public final class PvPRules {
     private PvPState decide(PvPPlayer player) {
         if (protectionLeft(player) > 0) return PvPState.forced(Reason.PROTECTED);
         if (core.combat().isInCombat(player)) return PvPState.forced(Reason.COMBAT);
+        return stateOutsideCombat(player);
+    }
 
+    /** What would decide without a fight going on. A fight itself hides that a zone or debt forced it. */
+    public PvPState stateOutsideCombat(PvPPlayer player) {
         PvPZone zone = core.zones().at(player);
         String world = player.world().toLowerCase(Locale.ROOT);
         boolean inPvpZone = zone != null && zone.type() == PvPZone.Type.PVP;

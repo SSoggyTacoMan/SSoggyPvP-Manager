@@ -215,7 +215,7 @@ public final class PvPCore {
 
     /** {@code killer} is the player who gets the credit, or null. */
     public void onDeath(PvPPlayer victim, PvPPlayer killer) {
-        PvPState state = rules.stateOf(victim);
+        PvPState state = rules.stateOutsideCombat(victim);
         PvPPlayer by = killer == null || killer.id().equals(victim.id()) ? combat.takeLoggedOutKiller(victim) : killer;
         combat.clear(victim.id());
         if (by != null) {
@@ -227,8 +227,7 @@ public final class PvPCore {
             rules.protectAfterRespawn(victim.id());
         }
         // covers falls, lava and other deaths without a killer too
-        if (config.getBoolean("kill-feed.forced-deaths") && state.isForced() && state.on()
-                && state.reason() != PvPState.Reason.COMBAT) {
+        if (config.getBoolean("kill-feed.forced-deaths") && state.isForced() && state.on()) {
             broadcast("forced-death", "%victim%", victim.name(), "%reason%", status.reason(state));
         }
     }

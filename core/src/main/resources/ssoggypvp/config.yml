@@ -232,6 +232,7 @@ messages:
   # Blocked attacks
   pvp-blocked-attacker: "&cYour PvP is off. &7Use &a/pvp on &7to fight."
   pvp-blocked-victim: "&cThat player has PvP turned off."
+  pvp-blocked-protected: "&cThat player is protected by %reason%."
   respawn-protected: "&aYou are protected for &f%time%&a. Attacking someone ends it."
   respawn-protection-ended: "&7You attacked someone, so your respawn protection is over."
   # Combat: %time%, and %player%

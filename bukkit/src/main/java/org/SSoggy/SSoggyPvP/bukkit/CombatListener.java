@@ -1,8 +1,11 @@
 package org.SSoggy.SSoggyPvP.bukkit;
 
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -36,6 +39,7 @@ final class CombatListener implements Listener {
 
     private final BukkitPlatform platform;
     private final PvPCore core;
+    private final Map<Entity, Player> crystalHitters = new WeakHashMap<>();
 
     CombatListener(BukkitPlatform platform, PvPCore core) {
         this.platform = platform;
@@ -55,6 +59,14 @@ final class CombatListener implements Listener {
         Player attacker = attackerOf(event);
         if (attacker == null || !platform.isRealPlayer(victim)) return;
         core.combat().onHit(platform.player(attacker), platform.player(victim));
+    }
+
+    /** Before 1.20.4 an explosion does not know who hit the crystal, so remember it for the damage that follows. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCrystalHit(EntityDamageByEntityEvent event) {
+        if (HAS_DAMAGE_SOURCE || !(event.getEntity() instanceof EnderCrystal crystal)) return;
+        Player attacker = attackerOf(event);
+        if (attacker != null) crystalHitters.put(crystal, attacker);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -87,8 +99,9 @@ final class CombatListener implements Listener {
                 && core.combat().blocksAttack(platform.player(attacker), platform.player(victim));
     }
 
-    private static Player attackerOf(EntityDamageByEntityEvent event) {
+    private Player attackerOf(EntityDamageByEntityEvent event) {
         Player attacker = attackerOf(event.getDamager());
+        if (attacker == null) attacker = crystalHitters.get(event.getDamager());
         // the damage source also knows who set off end crystals, TNT minecarts and trident lightning
         if (attacker == null && HAS_DAMAGE_SOURCE && event.getDamageSource() != null
                 && event.getDamageSource().getCausingEntity() instanceof Player player) {

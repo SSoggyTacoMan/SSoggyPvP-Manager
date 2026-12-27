@@ -46,6 +46,34 @@ class RulesTest {
     }
 
     @Test
+    void blockedAttackNamesWhatProtects() {
+        bothOn();
+        server.zone("spawn", PvPZone.Type.SAFE);
+        TestServer.enterZone(bob);
+        assertFalse(server.hit(alice, bob));
+        assertTrue(alice.readChat().contains("protected by a safe zone"));
+
+        server.seconds(2);
+        TestServer.enterZone(alice);
+        assertFalse(server.hit(alice, bob));
+        String chat = alice.readChat();
+        assertTrue(chat.contains("forced off by a safe zone"), chat);
+        assertFalse(chat.contains("/pvp on"), chat);
+    }
+
+    @Test
+    void deathInAForcedFightIsAnnounced() {
+        server.zone("arena", PvPZone.Type.PVP);
+        TestServer.enterZone(alice);
+        TestServer.enterZone(bob);
+        assertTrue(server.hit(alice, bob));
+        server.core.onDeath(bob, alice);
+        String said = String.join("\n", server.broadcasts);
+        assertTrue(said.contains("Alice killed Bob"), said);
+        assertTrue(said.contains("Bob died while PvP was forced on by a PvP zone"), said);
+    }
+
+    @Test
     void blockedMessageIsThrottled() {
         for (int i = 0; i < 5; i++) server.hit(alice, bob);
         assertEquals(1, alice.chat.size());

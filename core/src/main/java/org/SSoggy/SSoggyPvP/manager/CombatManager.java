@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.LongSupplier;
 
 import org.SSoggy.SSoggyPvP.PvPCore;
+import org.SSoggy.SSoggyPvP.model.PvPState;
 import org.SSoggy.SSoggyPvP.platform.PvPPlayer;
 import org.SSoggy.SSoggyPvP.util.Text;
 
@@ -54,16 +55,30 @@ public final class CombatManager {
     public boolean blocksAttack(PvPPlayer attacker, PvPPlayer victim) {
         if (attacker == null || attacker.id().equals(victim.id())) return false;
         core.rules().endProtection(attacker);
-        boolean attackerOn = core.rules().stateOf(attacker).on();
-        if (attackerOn && core.rules().stateOf(victim).on()) return false;
+        PvPState attackerState = core.rules().stateOf(attacker);
+        PvPState victimState = core.rules().stateOf(victim);
+        if (attackerState.on() && victimState.on()) return false;
 
         long now = clock.getAsLong();
         Long last = lastNotice.get(attacker.id());
         if (last == null || now - last >= NOTICE_INTERVAL_MILLIS) {
             lastNotice.put(attacker.id(), now);
-            core.message(attacker, attackerOn ? "pvp-blocked-victim" : "pvp-blocked-attacker");
+            explainBlock(attacker, attackerState, victimState);
         }
         return true;
+    }
+
+    /** Only suggests {@code /pvp on} when that would help. */
+    private void explainBlock(PvPPlayer attacker, PvPState attackerState, PvPState victimState) {
+        if (!attackerState.on() && attackerState.isForced()) {
+            core.message(attacker, "pvp-forced-off", "%reason%", core.status().reason(attackerState));
+        } else if (!attackerState.on()) {
+            core.message(attacker, "pvp-blocked-attacker");
+        } else if (victimState.isForced()) {
+            core.message(attacker, "pvp-blocked-protected", "%reason%", core.status().reason(victimState));
+        } else {
+            core.message(attacker, "pvp-blocked-victim");
+        }
     }
 
     /** Tags both players after a hit that did damage. */
