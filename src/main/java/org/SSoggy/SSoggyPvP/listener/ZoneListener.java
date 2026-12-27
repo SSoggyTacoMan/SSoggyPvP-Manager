@@ -1,52 +1,59 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
-import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.block.Block;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.SSoggy.SSoggyPvP.util.PlayerBossBars;
 import org.SSoggy.SSoggyPvP.util.SoundUtil;
+import org.SSoggy.SSoggyPvP.util.TitleUtil;
+import org.SSoggy.SSoggyPvP.util.ZoneWand;
 
+/** Tells players when they enter or leave a forced zone, and handles the selection wand. */
 public class ZoneListener implements Listener {
 
     private final PvPTogglePlugin plugin;
-    private final Map<UUID, Long> chatExitCooldowns = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> actionbarExitCooldowns = new ConcurrentHashMap<>();
-    private Material wandMaterial; // cached wand material
-    private String wandDisplayName; // cached wand display name (color-translated)
+    private final Set<UUID> insideZone = new HashSet<>();
+    private final PlayerBossBars zoneBars = new PlayerBossBars();
+    private final Map<UUID, Long> lastExitChat = new HashMap<>();
+    private final Map<UUID, Long> lastExitActionbar = new HashMap<>();
+    private BukkitTask task;
+
     private long chatCooldownMillis;
     private long actionbarCooldownMillis;
-    private boolean zoneBossbarEnabled;
-    private org.bukkit.boss.BarColor zoneBossbarColor;
-    private org.bukkit.boss.BarStyle zoneBossbarStyle;
-    private String zoneBossbarTitle;
-    // active zone boss bars, one per player inside a zone
-    private final Map<UUID, org.bukkit.boss.BossBar> zoneBars = new ConcurrentHashMap<>();
-    // wand selection preview particles
-    private org.bukkit.scheduler.BukkitTask previewTask;
+    private boolean bossbarEnabled;
+    private BarColor bossbarColor;
+    private BarStyle bossbarStyle;
+    private String bossbarTitle;
     private boolean previewEnabled;
-    private org.bukkit.Particle previewParticle;
-    private int previewMaxPointsPerEdge;
+    private Particle previewParticle;
+    private int previewPointsPerEdge;
 
     public ZoneListener(PvPTogglePlugin plugin) {
         this.plugin = plugin;
@@ -54,245 +61,168 @@ public class ZoneListener implements Listener {
     }
 
     public void loadConfig() {
-        this.wandMaterial = ConfigUtil.getWandMaterial(plugin.getConfig());
-        this.wandDisplayName = ChatColor.translateAlternateColorCodes('&',
-                ConfigUtil.getMessage(plugin.getConfig(), "zone-wand-name", "&ePvP Zone Selector"));
-        int chatCooldownSeconds = plugin.getConfig().getInt("zone-exit-cooldowns.chat", 3);
-        int actionbarCooldownSeconds = plugin.getConfig().getInt("zone-exit-cooldowns.actionbar", 0);
+        FileConfiguration config = plugin.getConfig();
+        Logger logger = plugin.getLogger();
+        chatCooldownMillis = ConfigUtil.getAtLeast(config, "zone-exit-cooldowns.chat", 0, 0, logger) * 1000;
+        actionbarCooldownMillis = ConfigUtil.getAtLeast(config, "zone-exit-cooldowns.actionbar", 0, 0, logger) * 1000;
 
-        if (chatCooldownSeconds < 0) {
-            plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid negative value for ''zone-exit-cooldowns.chat'' ({0}); using 0 instead.", chatCooldownSeconds);
-            chatCooldownSeconds = 0;
+        bossbarEnabled = config.getBoolean("zone-bossbar.enabled");
+        bossbarColor = ConfigUtil.getEnum(config, "zone-bossbar.color", BarColor.class, BarColor.RED, logger);
+        bossbarStyle = ConfigUtil.getEnum(config, "zone-bossbar.style", BarStyle.class, BarStyle.SOLID, logger);
+        bossbarTitle = MessageUtil.colorize(ConfigUtil.getMessage(config, "zone-bossbar.title"));
+
+        previewEnabled = config.getBoolean("zone-preview.enabled");
+        previewParticle = ConfigUtil.getEnum(config, "zone-preview.particle", Particle.class, Particle.FLAME, logger);
+        if (previewParticle.getDataType() != Void.class) {
+            logger.log(Level.WARNING, "Particle {0} needs extra data and cannot be used for ''zone-preview.particle'', using FLAME.",
+                    previewParticle);
+            previewParticle = Particle.FLAME;
         }
-
-        if (actionbarCooldownSeconds < 0) {
-            plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid negative value for ''zone-exit-cooldowns.actionbar'' ({0}); using 0 instead.", actionbarCooldownSeconds);
-            actionbarCooldownSeconds = 0;
-        }
-
-        this.chatCooldownMillis = chatCooldownSeconds * 1000L;
-        this.actionbarCooldownMillis = actionbarCooldownSeconds * 1000L;
-
-        this.zoneBossbarEnabled = plugin.getConfig().getBoolean("zone-bossbar.enabled", true);
-        this.zoneBossbarColor = parseEnum(org.bukkit.boss.BarColor.class,
-                plugin.getConfig().getString("zone-bossbar.color"), org.bukkit.boss.BarColor.RED);
-        this.zoneBossbarStyle = parseEnum(org.bukkit.boss.BarStyle.class,
-                plugin.getConfig().getString("zone-bossbar.style"), org.bukkit.boss.BarStyle.SOLID);
-        this.zoneBossbarTitle = ConfigUtil.getMessage(plugin.getConfig(), "zone-bossbar.title",
-                "&c&l⚔ FORCED PvP ZONE");
-
-        this.previewEnabled = plugin.getConfig().getBoolean("zone-preview.enabled", true);
-        this.previewParticle = parseEnum(org.bukkit.Particle.class,
-                plugin.getConfig().getString("zone-preview.particle"), org.bukkit.Particle.FLAME);
-        this.previewMaxPointsPerEdge = Math.max(1, Math.min(50,
-                plugin.getConfig().getInt("zone-preview.max-points-per-edge", 20)));
+        previewPointsPerEdge = Math.max(1, Math.min(50, config.getInt("zone-preview.max-points-per-edge")));
     }
 
-    /** Starts the repeating task that renders wand selection previews for admins. */
-    public void startPreviewTask() {
-        previewTask = new org.bukkit.scheduler.BukkitRunnable() {
-            @Override
-            public void run() {
-                renderPreviews();
-            }
-        }.runTaskTimer(plugin, 10L, 10L);
+    public void start() {
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::refresh, 10L, 10L);
     }
 
-    public void stopPreviewTask() {
-        if (previewTask != null) previewTask.cancel();
-        previewTask = null;
+    public void stop() {
+        if (task != null) task.cancel();
+        task = null;
+        zoneBars.clear();
+        insideZone.clear();
     }
 
-    void renderPreviews() {
-        if (!previewEnabled) return;
+    /**
+     * Movement alone misses teleports, respawns, logins, vehicles, and zones that are created, deleted
+     * or reloaded around a player who stands still, so everyone is re-checked twice a second.
+     */
+    void refresh() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!player.hasPermission("pvptoggle.admin")) continue;
-            if (!isZoneWand(player.getInventory().getItemInMainHand())) continue;
-            Location[] sel = plugin.getZoneManager().getSelection(player.getUniqueId());
-            if (sel == null || sel[0] == null || sel[1] == null) continue;
-            if (sel[0].getWorld() == null || !sel[0].getWorld().equals(sel[1].getWorld())) continue;
-            drawCuboidEdges(player, sel[0], sel[1]);
+            updateZoneState(player, player.getLocation());
+            if (previewEnabled) renderPreview(player);
         }
     }
 
-    private void drawCuboidEdges(Player player, Location a, Location b) {
-        int x1 = Math.min(a.getBlockX(), b.getBlockX());
-        int y1 = Math.min(a.getBlockY(), b.getBlockY());
-        int z1 = Math.min(a.getBlockZ(), b.getBlockZ());
-        int x2 = Math.max(a.getBlockX(), b.getBlockX()) + 1;
-        int y2 = Math.max(a.getBlockY(), b.getBlockY()) + 1;
-        int z2 = Math.max(a.getBlockZ(), b.getBlockZ()) + 1;
-
-        // 12 cuboid edges, each sampled with at most previewMaxPointsPerEdge points
-        drawEdge(player, x1, y1, z1, x2, y1, z1);
-        drawEdge(player, x1, y2, z1, x2, y2, z1);
-        drawEdge(player, x1, y1, z2, x2, y1, z2);
-        drawEdge(player, x1, y2, z2, x2, y2, z2);
-        drawEdge(player, x1, y1, z1, x1, y2, z1);
-        drawEdge(player, x2, y1, z1, x2, y2, z1);
-        drawEdge(player, x1, y1, z2, x1, y2, z2);
-        drawEdge(player, x2, y1, z2, x2, y2, z2);
-        drawEdge(player, x1, y1, z1, x1, y1, z2);
-        drawEdge(player, x2, y1, z1, x2, y1, z2);
-        drawEdge(player, x1, y2, z1, x1, y2, z2);
-        drawEdge(player, x2, y2, z1, x2, y2, z2);
-    }
-
-    private void drawEdge(Player player, double x1, double y1, double z1,
-                          double x2, double y2, double z2) {
-        double length = Math.max(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)), Math.abs(z2 - z1));
-        int points = (int) Math.min(previewMaxPointsPerEdge, Math.max(1, Math.ceil(length)));
-        for (int i = 0; i <= points; i++) {
-            double t = (double) i / points;
-            player.spawnParticle(previewParticle,
-                    x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t,
-                    1, 0, 0, 0, 0);
-        }
-    }
-
-    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
-        if (value == null || value.isBlank()) return fallback;
-        try {
-            return Enum.valueOf(type, value.trim().toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return fallback;
-        }
-    }
-
-    @EventHandler
-    public void onPlayerInteract(PlayerInteractEvent event) {
-        Player player = event.getPlayer();
-        if (!player.hasPermission("pvptoggle.admin")) return;
-        if (event.getHand() == EquipmentSlot.OFF_HAND) return;
-
-        ItemStack item = player.getInventory().getItemInMainHand();
-        if (!isZoneWand(item)) return;
-
-        Block block = event.getClickedBlock();
-        if (block == null) return;
-
-        Action action = event.getAction();
-
-        if (action == Action.LEFT_CLICK_BLOCK) {
-            event.setCancelled(true);
-            plugin.getZoneManager().setPosition(player.getUniqueId(), 0, block.getLocation());
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.wand-pos1",
-                    "&ePosition 1 &7set to &f(%x%, %y%, %z%)")
-                    .replace("%x%", String.valueOf(block.getX()))
-                    .replace("%y%", String.valueOf(block.getY()))
-                    .replace("%z%", String.valueOf(block.getZ())));
-        } else if (action == Action.RIGHT_CLICK_BLOCK) {
-            event.setCancelled(true);
-            plugin.getZoneManager().setPosition(player.getUniqueId(), 1, block.getLocation());
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.wand-pos2",
-                    "&ePosition 2 &7set to &f(%x%, %y%, %z%)")
-                    .replace("%x%", String.valueOf(block.getX()))
-                    .replace("%y%", String.valueOf(block.getY()))
-                    .replace("%z%", String.valueOf(block.getZ())));
-        }
-    }
-
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        Location to = event.getTo();
-        if (to == null) return;
-
         Location from = event.getFrom();
-
-        // only check when the player crosses a block boundary or changes world
-        // (a teleport can keep identical block coords in another world)
-        boolean changedWorld = from.getWorld() != to.getWorld();
-        if (!changedWorld
-                && from.getBlockX() == to.getBlockX()
-                && from.getBlockY() == to.getBlockY()
-                && from.getBlockZ() == to.getBlockZ()) {
+        Location to = event.getTo();
+        if (to == null || (from.getBlockX() == to.getBlockX()
+                && from.getBlockY() == to.getBlockY() && from.getBlockZ() == to.getBlockZ())) {
             return;
         }
-
-        boolean wasInZone = plugin.getZoneManager().isInForcedPvPZone(from);
-        boolean isInZone  = plugin.getZoneManager().isInForcedPvPZone(to);
-
-        if (!wasInZone && isInZone) {
-            Player player = event.getPlayer();
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-enter",
-                    "&c&l⚔ You entered a forced PvP zone!"));
-            MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-enter-actionbar",
-                    "&c&l⚔ FORCED PVP ZONE ⚔"));
-            SoundUtil.playConfigured(player, plugin.getConfig(), "zone-enter");
-            org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "zone-enter",
-                    "&c&l⚔ FORCED PvP ZONE", "&7You can't disable PvP here");
-            showZoneBar(player);
-        } else if (wasInZone && !isInZone) {
-            Player player = event.getPlayer();
-            UUID playerId = player.getUniqueId();
-            long currentTime = System.currentTimeMillis();
-
-            if (isCooldownReady(chatExitCooldowns, playerId, chatCooldownMillis, currentTime)) {
-                MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-exit",
-                        "&a&l✓ You left the forced PvP zone."));
-            }
-
-            if (isCooldownReady(actionbarExitCooldowns, playerId, actionbarCooldownMillis, currentTime)) {
-                MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.zone-exit-actionbar",
-                        "&a&l✓ You left the forced PvP zone."));
-            }
-
-            SoundUtil.playConfigured(player, plugin.getConfig(), "zone-exit");
-            hideZoneBar(playerId);
-        }
+        updateZoneState(event.getPlayer(), to);
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        // clean up per-player state when they leave to prevent memory leaks
         UUID playerId = event.getPlayer().getUniqueId();
-        chatExitCooldowns.remove(playerId);
-        actionbarExitCooldowns.remove(playerId);
-        hideZoneBar(playerId);
+        insideZone.remove(playerId);
+        zoneBars.hide(playerId);
+        lastExitChat.remove(playerId);
+        lastExitActionbar.remove(playerId);
     }
 
-    private void showZoneBar(Player player) {
-        if (!zoneBossbarEnabled) return;
-        org.bukkit.boss.BossBar bar = zoneBars.computeIfAbsent(player.getUniqueId(), k -> {
-            org.bukkit.boss.BossBar created = org.bukkit.Bukkit.createBossBar("", zoneBossbarColor, zoneBossbarStyle);
-            created.addPlayer(player);
-            return created;
-        });
-        bar.setTitle(ChatColor.translateAlternateColorCodes('&', zoneBossbarTitle));
-        bar.setProgress(1.0);
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWorldUnload(WorldUnloadEvent event) {
+        plugin.getZoneManager().clearSelectionsIn(event.getWorld());
     }
 
-    private void hideZoneBar(UUID playerId) {
-        org.bukkit.boss.BossBar bar = zoneBars.remove(playerId);
-        if (bar != null) bar.removeAll();
-    }
-
-    private boolean isCooldownReady(Map<UUID, Long> cooldownMap, UUID playerId, long cooldownMillis, long currentTime) {
-        // early return when cooldown is disabled to avoid unnecessary map operations
-        if (cooldownMillis == 0) {
-            return true;
+    private void updateZoneState(Player player, Location location) {
+        UUID playerId = player.getUniqueId();
+        boolean inside = plugin.getZoneManager().isInForcedPvPZone(location);
+        if (inside && insideZone.add(playerId)) {
+            announceEnter(player);
+        } else if (!inside && insideZone.remove(playerId)) {
+            announceExit(player);
         }
-
-        // use AtomicBoolean to capture whether cooldown was ready inside the lambda
-        // this avoids false positives when lastTime equals currentTime from a previous call
-        final AtomicBoolean wasReady = new AtomicBoolean(false);
-        cooldownMap.compute(playerId, (id, lastTime) -> {
-            if (lastTime == null || (currentTime - lastTime) >= cooldownMillis) {
-                wasReady.set(true);
-                return currentTime; // cooldown ready - update timestamp
-            }
-            return lastTime; // cooldown not ready - keep old timestamp
-        });
-
-        return wasReady.get();
+        if (inside && bossbarEnabled) {
+            zoneBars.show(player, bossbarTitle, bossbarColor, bossbarStyle, 1.0);
+        } else {
+            zoneBars.hide(playerId);
+        }
     }
 
-    private boolean isZoneWand(ItemStack item) {
-        if (item == null || item.getType() == Material.AIR) return false;
-        if (item.getType() != wandMaterial) return false;
-        if (!item.hasItemMeta()) return false;
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null || !meta.hasDisplayName()) return false;
-        return meta.getDisplayName().equals(wandDisplayName);
+    private void announceEnter(Player player) {
+        FileConfiguration config = plugin.getConfig();
+        MessageUtil.send(player, ConfigUtil.getMessage(config, "messages.zone-enter"));
+        MessageUtil.sendActionBar(player, ConfigUtil.getMessage(config, "messages.zone-enter-actionbar"));
+        SoundUtil.playConfigured(player, config, "zone-enter");
+        TitleUtil.send(player, config, "zone-enter");
+    }
+
+    private void announceExit(Player player) {
+        FileConfiguration config = plugin.getConfig();
+        if (cooldownPassed(lastExitChat, player, chatCooldownMillis)) {
+            MessageUtil.send(player, ConfigUtil.getMessage(config, "messages.zone-exit"));
+        }
+        if (cooldownPassed(lastExitActionbar, player, actionbarCooldownMillis)) {
+            MessageUtil.sendActionBar(player, ConfigUtil.getMessage(config, "messages.zone-exit-actionbar"));
+        }
+        SoundUtil.playConfigured(player, config, "zone-exit");
+    }
+
+    private static boolean cooldownPassed(Map<UUID, Long> lastSent, Player player, long cooldownMillis) {
+        long now = System.currentTimeMillis();
+        Long last = lastSent.get(player.getUniqueId());
+        if (last != null && now - last < cooldownMillis) return false;
+        lastSent.put(player.getUniqueId(), now);
+        return true;
+    }
+
+    @EventHandler
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        Block block = event.getClickedBlock();
+        Action action = event.getAction();
+        if (block == null || event.getHand() != EquipmentSlot.HAND
+                || (action != Action.LEFT_CLICK_BLOCK && action != Action.RIGHT_CLICK_BLOCK)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!ZoneWand.isWand(plugin, event.getItem()) || !player.hasPermission("pvptoggle.admin")) return;
+
+        event.setCancelled(true);
+        boolean first = action == Action.LEFT_CLICK_BLOCK;
+        plugin.getZoneManager().setPosition(player.getUniqueId(), first ? 0 : 1, block.getLocation());
+        MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(),
+                first ? "messages.wand-pos1" : "messages.wand-pos2",
+                "%x%", String.valueOf(block.getX()),
+                "%y%", String.valueOf(block.getY()),
+                "%z%", String.valueOf(block.getZ())));
+    }
+
+    /** Outlines the current selection for an admin who is holding the wand. */
+    private void renderPreview(Player player) {
+        Location[] selection = plugin.getZoneManager().getSelection(player.getUniqueId());
+        if (selection == null || selection[0] == null || selection[1] == null) return;
+        if (!player.getWorld().equals(selection[0].getWorld())
+                || !player.getWorld().equals(selection[1].getWorld())) return;
+        if (!player.hasPermission("pvptoggle.admin")
+                || !ZoneWand.isWand(plugin, player.getInventory().getItemInMainHand())) return;
+
+        double[] min = new double[3];
+        double[] max = new double[3];
+        int[] a = {selection[0].getBlockX(), selection[0].getBlockY(), selection[0].getBlockZ()};
+        int[] b = {selection[1].getBlockX(), selection[1].getBlockY(), selection[1].getBlockZ()};
+        for (int axis = 0; axis < 3; axis++) {
+            min[axis] = Math.min(a[axis], b[axis]);
+            max[axis] = Math.max(a[axis], b[axis]) + 1;
+        }
+        // each axis has four parallel edges, one per combination of the two other axes' sides
+        for (int axis = 0; axis < 3; axis++) {
+            int second = (axis + 1) % 3;
+            int third = (axis + 2) % 3;
+            for (int side = 0; side < 4; side++) {
+                double[] point = new double[3];
+                point[second] = (side & 1) == 0 ? min[second] : max[second];
+                point[third] = (side & 2) == 0 ? min[third] : max[third];
+                double length = max[axis] - min[axis];
+                int steps = (int) Math.min(previewPointsPerEdge, length);
+                for (int step = 0; step <= steps; step++) {
+                    point[axis] = min[axis] + length * step / steps;
+                    player.spawnParticle(previewParticle, point[0], point[1], point[2], 1, 0, 0, 0, 0);
+                }
+            }
+        }
     }
 }

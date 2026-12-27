@@ -1,10 +1,16 @@
 package org.SSoggy.SSoggyPvP.util;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.logging.Level;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -16,22 +22,24 @@ import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 
 public class UpdateChecker implements Listener {
 
-    private String apiUrl =
-            "https://api.github.com/repos/SSoggyTacoMan/SSoggyPvP-Manager/releases/latest";
+    private static final String DOWNLOAD_URL =
+            "https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/releases/latest";
+    private static final Pattern TAG_NAME = Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern NUMBER = Pattern.compile("\\d{1,9}");
 
     private final PvPTogglePlugin plugin;
-    private volatile String latestVersion = null;
+    private String apiUrl = "https://api.github.com/repos/SSoggyTacoMan/SSoggyPvP-Manager/releases/latest";
+    private volatile String latestVersion;
 
     public UpdateChecker(PvPTogglePlugin plugin) {
         this.plugin = plugin;
     }
 
-    // For testing purposes
-    protected void setApiUrl(String apiUrl) {
+    void setApiUrl(String apiUrl) {
         this.apiUrl = apiUrl;
     }
 
-    public String getLatestVersion() {
+    String getLatestVersion() {
         return latestVersion;
     }
 
@@ -48,28 +56,19 @@ public class UpdateChecker implements Listener {
 
                 if (connection.getResponseCode() != 200) return;
 
-                StringBuilder jsonResponse = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) jsonResponse.append(line);
+                String json;
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    json = reader.lines().collect(Collectors.joining());
                 }
-
-                // quick json parse - just grab "tag_name":"vX.X.X"
-                String json = jsonResponse.toString();
-                String tag = extractTag(json);
-                if (tag == null) return;
-
-                // strip leading 'v' if present
-                String remote = tag.startsWith("v") ? tag.substring(1) : tag;
+                String remote = extractVersion(json);
                 String current = plugin.getDescription().getVersion();
-
-                if (!remote.equals(current) && isNewer(remote, current)) {
+                if (remote != null && isNewer(remote, current)) {
                     latestVersion = remote;
-                    plugin.getLogger().log(Level.WARNING, "A new version is available: v{0} (you''re on v{1})",
-                            new Object[]{remote, current});
-                    plugin.getLogger().warning("Download: https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/releases/latest");
+                    plugin.getLogger().log(Level.WARNING, "Version {0} is available (you are on {1}): {2}",
+                            new Object[]{remote, current, DOWNLOAD_URL});
                 }
-            } catch (java.io.IOException e) {
+            } catch (IOException | UncheckedIOException e) {
                 plugin.getLogger().log(Level.FINE, "Update check failed", e);
             } finally {
                 if (connection != null) {
@@ -87,42 +86,34 @@ public class UpdateChecker implements Listener {
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
-                String msg = plugin.getConfig().getString(
-                        "messages.update-available",
-                        "&e&lSSoggyPvP &8» &7Update available: &av%latest% &7(you're on &cv%current%&7)");
-                msg = msg.replace("%latest%", latestVersion)
-                         .replace("%current%", plugin.getDescription().getVersion());
-                MessageUtil.send(player, msg);
+                MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.update-available",
+                        "%latest%", latestVersion, "%current%", plugin.getDescription().getVersion()));
             }
-        }, 60L); // 3 seconds after join
+        }, 60L);
     }
 
-    private String extractTag(String json) {
-        String key = "\"tag_name\"";
-        int idx = json.indexOf(key);
-        if (idx == -1) return null;
-        int start = json.indexOf('"', idx + key.length() + 1);
-        int end = json.indexOf('"', start + 1);
-        if (start == -1 || end == -1) return null;
-        return json.substring(start + 1, end);
+    /** Returns the release tag without its prefix: both "v2.3.0" and "v.2.3.0" give "2.3.0". */
+    static String extractVersion(String json) {
+        Matcher tag = TAG_NAME.matcher(json);
+        if (!tag.find()) return null;
+        String version = tag.group(1).replaceFirst("^\\D+", "");
+        return version.isEmpty() ? null : version;
     }
 
-    // simple version comparison: 1.1.0 > 1.0.0
-    private boolean isNewer(String remote, String current) {
-        String[] remoteParts = remote.split("\\.");
-        String[] currentParts = current.split("\\.");
-        int len = Math.max(remoteParts.length, currentParts.length);
-        for (int i = 0; i < len; i++) {
-            int remoteVersion = i < remoteParts.length ? parseOr(remoteParts[i], 0) : 0;
-            int currentVersion = i < currentParts.length ? parseOr(currentParts[i], 0) : 0;
-            if (remoteVersion > currentVersion) return true;
-            if (remoteVersion < currentVersion) return false;
+    static boolean isNewer(String remote, String current) {
+        int[] remoteParts = numbers(remote);
+        int[] currentParts = numbers(current);
+        for (int i = 0; i < Math.max(remoteParts.length, currentParts.length); i++) {
+            int remotePart = i < remoteParts.length ? remoteParts[i] : 0;
+            int currentPart = i < currentParts.length ? currentParts[i] : 0;
+            if (remotePart != currentPart) return remotePart > currentPart;
         }
         return false;
     }
 
-    private int parseOr(String s, int fallback) {
-        try { return Integer.parseInt(s); }
-        catch (NumberFormatException e) { return fallback; }
+    /** "2.3.0-beta.1" gives {2, 3, 0}. */
+    private static int[] numbers(String version) {
+        return NUMBER.matcher(version.split("[-+]", 2)[0]).results()
+                .mapToInt(match -> Integer.parseInt(match.group())).toArray();
     }
 }

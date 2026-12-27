@@ -1,8 +1,8 @@
 package org.SSoggy.SSoggyPvP;
 
-import java.util.Objects;
-import java.util.logging.Level;
-
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import org.SSoggy.SSoggyPvP.command.PvPAdminCommand;
@@ -16,6 +16,10 @@ import org.SSoggy.SSoggyPvP.manager.PlaytimeManager;
 import org.SSoggy.SSoggyPvP.manager.PvPManager;
 import org.SSoggy.SSoggyPvP.manager.ScoreboardManager;
 import org.SSoggy.SSoggyPvP.manager.ZoneManager;
+import org.SSoggy.SSoggyPvP.util.ConfigUtil;
+import org.SSoggy.SSoggyPvP.util.LegacyDataMigration;
+import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.SSoggy.SSoggyPvP.util.SoundUtil;
 import org.SSoggy.SSoggyPvP.util.UpdateChecker;
 
 public class PvPTogglePlugin extends JavaPlugin {
@@ -24,105 +28,99 @@ public class PvPTogglePlugin extends JavaPlugin {
     private ZoneManager zoneManager;
     private PlaytimeManager playtimeManager;
     private ScoreboardManager scoreboardManager;
-    private PvPCommand pvpCommand;
-
-    // store listener refs for config reloads
-    private CombatListener combatListener;
     private ZoneListener zoneListener;
-    private DeathListener deathListener;
     private MenuListener menuListener;
+    private PvPCommand pvpCommand;
 
     @Override
     public void onEnable() {
-        String version = getDescription().getVersion();
-        SentrySupport.init(getLogger(), version);
-        getServer().getConsoleSender().sendMessage("");
-        getServer().getConsoleSender().sendMessage("§b ____       _            ____       ____");
-        getServer().getConsoleSender().sendMessage("§b|  _ \\ ___ | | __ _ _ __|  _ \\__   _|  _ \\");
-        getServer().getConsoleSender().sendMessage("§b| |_) / _ \\| |/ _` | '__| |_) \\ \\ / / |_) |");
-        getServer().getConsoleSender().sendMessage("§b|  __/ (_) | | (_| | |  |  __/ \\ V /|  __/");
-        getServer().getConsoleSender().sendMessage("§b|_|   \\___/|_|\\__,_|_|  |_|     \\_/ |_|");
-        getServer().getConsoleSender().sendMessage("§7  SSoggyPvP-Manager §fv" + version + " §7| §aBukkit/Spigot/Paper/Purpur");
-        getServer().getConsoleSender().sendMessage("");
-
+        SentrySupport.init(getServer().getLogger(), getLogger(), getDescription().getVersion());
+        LegacyDataMigration.run(getDataFolder(), getLogger());
+        if (getServer().getPluginManager().getPlugin(LegacyDataMigration.OLD_PLUGIN_NAME) != null) {
+            getLogger().severe("The old " + LegacyDataMigration.OLD_PLUGIN_NAME
+                    + " is still installed. Delete its jar, both plugins use the same commands.");
+        }
         saveDefaultConfig();
 
-        pvpManager      = new PvPManager(this);
-        zoneManager     = new ZoneManager(this);
+        pvpManager = new PvPManager(this);
+        zoneManager = new ZoneManager(this);
         playtimeManager = new PlaytimeManager(this);
         scoreboardManager = new ScoreboardManager(this);
         pvpManager.loadData();
         zoneManager.loadZones();
 
-        // listeners
-        combatListener = new CombatListener(this);
         zoneListener = new ZoneListener(this);
-        deathListener = new DeathListener(this);
         menuListener = new MenuListener(this);
-        getServer().getPluginManager().registerEvents(combatListener, this);
-        getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
-        getServer().getPluginManager().registerEvents(zoneListener, this);
-        getServer().getPluginManager().registerEvents(deathListener, this);
-        getServer().getPluginManager().registerEvents(menuListener, this);
-        zoneListener.startPreviewTask();
-        menuListener.startRefreshTask();
-        scoreboardManager.start();
+        register(zoneListener);
+        register(menuListener);
+        register(new CombatListener(this));
+        register(new PlayerListener(this));
+        register(new DeathListener(this));
 
-        // commands
         pvpCommand = new PvPCommand(this);
-        Objects.requireNonNull(getCommand("pvp")).setExecutor(pvpCommand);
-        Objects.requireNonNull(getCommand("pvp")).setTabCompleter(pvpCommand);
+        register("pvp", pvpCommand);
+        register("pvpadmin", new PvPAdminCommand(this));
+        applyPermissionMessage();
+        SoundUtil.warnAboutUnknownSounds(getConfig(), getLogger());
 
-        PvPAdminCommand adminCmd = new PvPAdminCommand(this);
-        Objects.requireNonNull(getCommand("pvpadmin")).setExecutor(adminCmd);
-        Objects.requireNonNull(getCommand("pvpadmin")).setTabCompleter(adminCmd);
+        playtimeManager.start();
+        scoreboardManager.start();
+        zoneListener.start();
+        menuListener.start();
 
-        playtimeManager.startTracking();
-
-        if (getConfig().getBoolean("check-for-updates", true)) {
+        if (getConfig().getBoolean("check-for-updates")) {
             UpdateChecker updateChecker = new UpdateChecker(this);
-            getServer().getPluginManager().registerEvents(updateChecker, this);
+            register(updateChecker);
             updateChecker.check();
         }
-
-        getLogger().log(Level.INFO, "SSoggyPvP-Manager v{0} enabled!", getDescription().getVersion());
     }
 
     @Override
     public void onDisable() {
-        if (playtimeManager != null) playtimeManager.stopTracking();
-        if (zoneListener != null) zoneListener.stopPreviewTask();
-        if (menuListener != null) menuListener.stopRefreshTask();
+        if (menuListener != null) menuListener.stop();
+        if (zoneListener != null) zoneListener.stop();
+        if (playtimeManager != null) playtimeManager.stop();
         if (scoreboardManager != null) scoreboardManager.stop();
-
-        // sync saves on shutdown so data is persisted
-        // async saves are fine during normal operation, but shutdown must finish writes
-        if (pvpManager != null)  pvpManager.saveData();
+        // not async: the server is about to exit
+        if (pvpManager != null) pvpManager.saveData();
         if (zoneManager != null) zoneManager.saveZones();
-
-        getLogger().info("PvPToggle disabled, data saved.");
         SentrySupport.close();
     }
-    
+
+    /** Re-reads config.yml and zones.yml and applies them to everything that is running. */
     public void reloadPluginConfig() {
         reloadConfig();
-
-        // reload cached config values in managers and listeners
-        if (pvpManager != null)      pvpManager.loadConfigValues();
-        if (playtimeManager != null) {
-            playtimeManager.loadConfigValues();
-            playtimeManager.restartTasks(); // pick up a changed save-interval
-        }
-        if (zoneManager != null)     zoneManager.loadZones();
-        if (scoreboardManager != null) scoreboardManager.loadConfigValues();
-        if (combatListener != null)  combatListener.loadConfig();
-        if (zoneListener != null)    zoneListener.loadConfig();
-        if (deathListener != null)   deathListener.loadConfig();
+        pvpManager.loadConfigValues();
+        zoneManager.loadZones();
+        playtimeManager.stop();
+        playtimeManager.loadConfigValues();
+        playtimeManager.start();
+        scoreboardManager.loadConfigValues();
+        zoneListener.loadConfig();
+        applyPermissionMessage();
+        SoundUtil.warnAboutUnknownSounds(getConfig(), getLogger());
     }
 
-    public PvPManager      getPvPManager()      { return pvpManager; }
-    public ZoneManager     getZoneManager()     { return zoneManager; }
+    private void register(Listener listener) {
+        getServer().getPluginManager().registerEvents(listener, this);
+    }
+
+    private void register(String name, TabExecutor executor) {
+        PluginCommand command = getCommand(name);
+        command.setExecutor(executor);
+        command.setTabCompleter(executor);
+    }
+
+    /** The server checks command permissions itself, so it has to be told our message. */
+    private void applyPermissionMessage() {
+        String message = MessageUtil.colorize(ConfigUtil.getMessage(getConfig(), "messages.no-permission"));
+        getCommand("pvp").setPermissionMessage(message);
+        getCommand("pvpadmin").setPermissionMessage(message);
+    }
+
+    public PvPManager getPvPManager() { return pvpManager; }
+    public ZoneManager getZoneManager() { return zoneManager; }
     public PlaytimeManager getPlaytimeManager() { return playtimeManager; }
     public ScoreboardManager getScoreboardManager() { return scoreboardManager; }
-    public PvPCommand      getPvPCommand()      { return pvpCommand; }
+    public PvPCommand getPvPCommand() { return pvpCommand; }
 }

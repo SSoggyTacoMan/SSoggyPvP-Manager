@@ -1,17 +1,16 @@
 package org.SSoggy.SSoggyPvP.util;
 
-import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
 
 public final class CommandUtil {
 
     private CommandUtil() {}
 
-    public static Player requirePlayer(CommandSender sender, String errorMessage) {
-        if (!(sender instanceof Player player)) {
-            MessageUtil.send(sender, errorMessage);
-            return null;
-        }
-        return player;
+    /** Keeps the options that start with what has been typed so far, ignoring case. */
+    public static List<String> complete(String typed, Collection<String> options) {
+        String prefix = typed.toLowerCase(Locale.ROOT);
+        return options.stream().filter(option -> option.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
     }
 }

@@ -1,242 +1,156 @@
 package org.SSoggy.SSoggyPvP.listener;
 
-import org.bukkit.configuration.file.FileConfiguration;
+import java.io.File;
+
+import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
-import org.bukkit.entity.Tameable;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.Wolf;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
+import org.junit.jupiter.api.io.TempDir;
 
-import java.util.logging.Logger;
-
-import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.manager.PvPManager;
+import org.SSoggy.SSoggyPvP.TestServer;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class CombatListenerTest {
 
+    @TempDir
+    File folder;
+    private TestServer server;
     private CombatListener listener;
-    private PvPTogglePlugin plugin;
-    private PvPManager pvpManager;
-    private FileConfiguration config;
-    private Logger logger;
+    private Player attacker;
+    private Player victim;
 
     @BeforeEach
     void setUp() {
-        plugin = mock(PvPTogglePlugin.class);
-        pvpManager = mock(PvPManager.class);
-        config = mock(FileConfiguration.class);
-        logger = mock(Logger.class);
-
-        when(plugin.getConfig()).thenReturn(config);
-        when(plugin.getPvPManager()).thenReturn(pvpManager);
-        when(plugin.getLogger()).thenReturn(logger);
-
-        // default config return values
-        when(config.getBoolean("debug", false)).thenReturn(false);
-        when(config.getString(eq("messages.pvp-blocked-attacker"), anyString())).thenReturn("Attacker PvP blocked");
-        when(config.getString(eq("messages.pvp-blocked-victim"), anyString())).thenReturn("Victim PvP blocked");
-
-        listener = new CombatListener(plugin);
+        server = new TestServer(folder);
+        listener = new CombatListener(server.plugin);
+        attacker = server.join("Attacker");
+        victim = server.join("Victim");
     }
 
-    @Test
-    void testNotPlayerVictim() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Entity nonPlayerEntity = mock(Entity.class);
-        when(event.getEntity()).thenReturn(nonPlayerEntity);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(event, never()).getDamager();
-        verify(event, never()).setCancelled(anyBoolean());
+    @AfterEach
+    void tearDown() {
+        server.close();
     }
 
-    @Test
-    void testNullAttacker() {
+    private void pvp(boolean attackerOn, boolean victimOn) {
+        server.data(attacker).setPvpEnabled(attackerOn);
+        server.data(victim).setPvpEnabled(victimOn);
+    }
+
+    private EntityDamageByEntityEvent hit(Entity damager) {
         EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Entity nonPlayerDamager = mock(Entity.class);
         when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(nonPlayerDamager);
+        when(event.getDamager()).thenReturn(damager);
+        return event;
+    }
 
-        listener.onEntityDamageByEntity(event);
-
-        verify(event, never()).setCancelled(anyBoolean());
-        verify(plugin, never()).getPvPManager();
+    private boolean blocks(EntityDamageByEntityEvent event) {
+        listener.onDamage(event);
+        return mockingDetails(event).getInvocations().stream()
+                .anyMatch(call -> call.getMethod().getName().equals("setCancelled"));
     }
 
     @Test
-    void testSelfDamage() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player player = mock(Player.class);
-        when(event.getEntity()).thenReturn(player);
-        when(event.getDamager()).thenReturn(player);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(event, never()).setCancelled(anyBoolean());
-        verify(plugin, never()).getPvPManager();
+    void bothPlayersNeedPvp() {
+        pvp(false, true);
+        assertTrue(blocks(hit(attacker)));
+        verify(attacker).sendMessage(contains("Your PvP is off"));
+        pvp(true, false);
+        assertTrue(blocks(hit(attacker)));
+        pvp(true, true);
+        assertFalse(blocks(hit(attacker)));
     }
 
     @Test
-    void testAttackerPvPDisabled() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Player attacker = mock(Player.class);
-        Player.Spigot attackerSpigot = mock(Player.Spigot.class);
-
-        when(attacker.spigot()).thenReturn(attackerSpigot);
-
-        when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(attacker);
-
-        when(pvpManager.isEffectivePvPEnabled(attacker)).thenReturn(false);
-        when(pvpManager.isEffectivePvPEnabled(victim)).thenReturn(true);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(event).setCancelled(true);
-        verify(attacker).sendMessage(contains("Attacker PvP blocked"));
-        // cancelled attacks must not combat-tag anyone
-        verify(pvpManager, never()).tagCombat(any());
-    }
-
-    @Test
-    void testVictimPvPDisabled() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Player attacker = mock(Player.class);
-        Player.Spigot attackerSpigot = mock(Player.Spigot.class);
-
-        when(attacker.spigot()).thenReturn(attackerSpigot);
-
-        when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(attacker);
-
-        when(pvpManager.isEffectivePvPEnabled(attacker)).thenReturn(true);
-        when(pvpManager.isEffectivePvPEnabled(victim)).thenReturn(false);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(event).setCancelled(true);
-        verify(attacker).sendMessage(contains("Victim PvP blocked"));
-        verify(pvpManager, never()).tagCombat(any());
-    }
-
-    @Test
-    void testPvPAllowed() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Player attacker = mock(Player.class);
-
-        when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(attacker);
-
-        when(pvpManager.isEffectivePvPEnabled(attacker)).thenReturn(true);
-        when(pvpManager.isEffectivePvPEnabled(victim)).thenReturn(true);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(event, never()).setCancelled(anyBoolean());
-        // both players get combat-tagged on any player-vs-player attack
-        verify(pvpManager).tagCombat(attacker);
-        verify(pvpManager).tagCombat(victim);
-    }
-
-    @Test
-    void testResolvePlayerAttacker() {
-        // Direct player
-        EntityDamageByEntityEvent eventDirect = mock(EntityDamageByEntityEvent.class);
-        Player victim1 = mock(Player.class);
-        Player attacker1 = mock(Player.class);
-        when(eventDirect.getEntity()).thenReturn(victim1);
-        when(eventDirect.getDamager()).thenReturn(attacker1);
-        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
-
-        listener.onEntityDamageByEntity(eventDirect);
-        verify(pvpManager).isEffectivePvPEnabled(attacker1);
-
-        // Projectile
-        EntityDamageByEntityEvent eventProj = mock(EntityDamageByEntityEvent.class);
-        Player victim2 = mock(Player.class);
-        Projectile projectile = mock(Projectile.class);
-        Player shooter = mock(Player.class);
-        when(projectile.getShooter()).thenReturn(shooter);
-        when(eventProj.getEntity()).thenReturn(victim2);
-        when(eventProj.getDamager()).thenReturn(projectile);
-
-        listener.onEntityDamageByEntity(eventProj);
-        verify(pvpManager).isEffectivePvPEnabled(shooter);
-
-        // Tameable
-        EntityDamageByEntityEvent eventTame = mock(EntityDamageByEntityEvent.class);
-        Player victim3 = mock(Player.class);
-        Tameable tameable = mock(Tameable.class);
-        Player owner = mock(Player.class);
-        when(tameable.isTamed()).thenReturn(true);
-        when(tameable.getOwner()).thenReturn(owner);
-        when(eventTame.getEntity()).thenReturn(victim3);
-        when(eventTame.getDamager()).thenReturn(tameable);
-
-        listener.onEntityDamageByEntity(eventTame);
-        verify(pvpManager).isEffectivePvPEnabled(owner);
-    }
-
-    @Test
-    void testResolvePlayerAttacker_Tnt() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Player attacker = mock(Player.class);
+    void everyIndirectAttackCountsAsItsOwner() {
+        Arrow arrow = mock(Arrow.class);
+        when(arrow.getShooter()).thenReturn(attacker);
+        Wolf wolf = mock(Wolf.class);
+        when(wolf.getOwner()).thenReturn(attacker);
         TNTPrimed tnt = mock(TNTPrimed.class);
         when(tnt.getSource()).thenReturn(attacker);
-        when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(tnt);
-        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(pvpManager).isEffectivePvPEnabled(attacker);
-        verify(event, never()).setCancelled(anyBoolean());
-    }
-
-    @Test
-    void testResolvePlayerAttacker_TntBlockedWhenAttackerPvPOff() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Player attacker = mock(Player.class);
-        TNTPrimed tnt = mock(TNTPrimed.class);
-        when(tnt.getSource()).thenReturn(attacker);
-        when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(tnt);
-        when(pvpManager.isEffectivePvPEnabled(attacker)).thenReturn(false);
-        when(pvpManager.isEffectivePvPEnabled(victim)).thenReturn(true);
-
-        listener.onEntityDamageByEntity(event);
-
-        verify(event).setCancelled(true);
-    }
-
-    @Test
-    void testResolvePlayerAttacker_LingeringPotion() {
-        EntityDamageByEntityEvent event = mock(EntityDamageByEntityEvent.class);
-        Player victim = mock(Player.class);
-        Player thrower = mock(Player.class);
         AreaEffectCloud cloud = mock(AreaEffectCloud.class);
-        when(cloud.getSource()).thenReturn(thrower);
-        when(event.getEntity()).thenReturn(victim);
-        when(event.getDamager()).thenReturn(cloud);
-        when(pvpManager.isEffectivePvPEnabled(any(Player.class))).thenReturn(true);
+        when(cloud.getSource()).thenReturn(attacker);
 
-        listener.onEntityDamageByEntity(event);
+        for (Entity damager : new Entity[]{arrow, wolf, tnt, cloud}) {
+            pvp(true, false);
+            assertTrue(blocks(hit(damager)), damager.toString());
+            pvp(true, true);
+            assertFalse(blocks(hit(damager)), damager.toString());
+        }
+    }
 
-        verify(pvpManager).isEffectivePvPEnabled(thrower);
+    @Test
+    void endCrystalIsTracedThroughTheDamageSource() {
+        pvp(true, false);
+        EntityDamageByEntityEvent event = hit(mock(EnderCrystal.class));
+        DamageSource source = mock(DamageSource.class);
+        when(source.getCausingEntity()).thenReturn(attacker);
+        when(event.getDamageSource()).thenReturn(source);
+        assertTrue(blocks(event));
+    }
+
+    @Test
+    void mobsAndSelfDamageAreNotPvp() {
+        pvp(false, false);
+        assertFalse(blocks(hit(mock(Zombie.class))));
+        assertFalse(blocks(hit(victim)));
+        listener.onDamageLanded(hit(victim));
+        assertFalse(server.pvp.isInCombat(victim));
+    }
+
+    @Test
+    void onlyLandedHitsTagBothPlayers() {
+        pvp(true, true);
+        listener.onDamage(hit(attacker));
+        assertFalse(server.pvp.isInCombat(victim)); // another plugin may still cancel it
+        listener.onDamageLanded(hit(attacker));
+        assertTrue(server.pvp.isInCombat(attacker));
+        assertTrue(server.pvp.isInCombat(victim));
+    }
+
+    @Test
+    void relogDoesNotShakeOffTheTag() {
+        listener.onDamageLanded(hit(attacker));
+        listener.onPlayerQuit(new PlayerQuitEvent(victim, ""));
+        new PlayerListener(server.plugin).onPlayerQuit(new PlayerQuitEvent(victim, ""));
+        assertTrue(server.pvp.isInCombat(victim));
+    }
+
+    @Test
+    void blockedMessageIsThrottled() {
+        pvp(true, false);
+        for (int i = 0; i < 5; i++) listener.onDamage(hit(attacker));
+        verify(attacker, times(1)).sendMessage(contains("turned off"));
+    }
+
+    @Test
+    void blockedAttacksDoNotSetPlayersOnFire() {
+        pvp(true, false);
+        Arrow arrow = mock(Arrow.class);
+        when(arrow.getShooter()).thenReturn(attacker);
+        EntityCombustByEntityEvent event = new EntityCombustByEntityEvent(arrow, victim, 5);
+        listener.onCombust(event);
+        assertTrue(event.isCancelled());
+
+        pvp(true, true);
+        event = new EntityCombustByEntityEvent(arrow, victim, 5);
+        listener.onCombust(event);
+        assertFalse(event.isCancelled());
     }
 }

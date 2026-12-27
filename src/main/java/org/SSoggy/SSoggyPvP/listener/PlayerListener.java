@@ -1,17 +1,21 @@
 package org.SSoggy.SSoggyPvP.listener;
 
+import java.util.UUID;
+
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
 
 public class PlayerListener implements Listener {
+
+    private static final long REMINDER_DELAY_TICKS = 40L;
 
     private final PvPTogglePlugin plugin;
 
@@ -21,30 +25,22 @@ public class PlayerListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        PlayerData data = plugin.getPvPManager().getPlayerData(event.getPlayer().getUniqueId());
-
-        // if they have debt, remind them after login
-        if (data.getPvpDebtSeconds() > 0 && !event.getPlayer().hasPermission("pvptoggle.bypass")) {
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (event.getPlayer().isOnline()) {
-                    String msg = ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-join-reminder",
-                            "&c&l⚔ You have forced PvP time remaining: &f%time%")
-                            .replace("%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
-                    MessageUtil.send(event.getPlayer(), msg);
-                }
-            }, 40L); // 2 seconds after join
-        }
+        Player player = event.getPlayer();
+        if (!plugin.getPvPManager().isForcedByDebt(player)) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || !plugin.getPvPManager().isForcedByDebt(player)) return;
+            long debt = plugin.getPvPManager().getPlayerData(player.getUniqueId()).getPvpDebtSeconds();
+            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-join-reminder",
+                    "%time%", MessageUtil.formatTime(debt)));
+        }, REMINDER_DELAY_TICKS);
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        // request a save so the player can't dodge debt by leaving
-        // saving is deferred (batched) and runs async to avoid blocking the main thread
-        // note: if the server shuts down right after quit, this deferred save may not complete.
-        // onDisable() still performs an immediate sync save for shutdown cases.
+        UUID playerId = event.getPlayer().getUniqueId();
         plugin.getPvPManager().requestSave();
-        // drop runtime per-player state (boss bar, reminder timers, combat tag)
-        plugin.getPlaytimeManager().handleQuit(event.getPlayer().getUniqueId());
-        plugin.getPvPManager().clearCombatTag(event.getPlayer().getUniqueId());
+        plugin.getPlaytimeManager().handleQuit(playerId);
+        plugin.getScoreboardManager().handleQuit(playerId);
+        plugin.getZoneManager().clearSelection(playerId);
     }
 }

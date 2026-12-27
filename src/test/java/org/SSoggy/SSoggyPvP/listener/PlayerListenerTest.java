@@ -1,150 +1,68 @@
 package org.SSoggy.SSoggyPvP.listener;
 
-import java.util.UUID;
+import java.io.File;
 
-import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.scheduler.BukkitScheduler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import org.SSoggy.SSoggyPvP.TestServer;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-
-import org.bukkit.configuration.file.FileConfiguration;
-
-import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.manager.PlaytimeManager;
-import org.SSoggy.SSoggyPvP.manager.PvPManager;
-import org.SSoggy.SSoggyPvP.model.PlayerData;
-import org.SSoggy.SSoggyPvP.util.MessageUtil;
 
 class PlayerListenerTest {
 
-    private PvPTogglePlugin plugin;
-    private PvPManager pvpManager;
-    private PlaytimeManager playtimeManager;
+    @TempDir
+    File folder;
+    private TestServer server;
     private PlayerListener listener;
     private Player player;
-    private BukkitScheduler scheduler;
-    private MockedStatic<Bukkit> mockedBukkit;
-    private MockedStatic<MessageUtil> mockedMessageUtil;
-    private final UUID playerId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        plugin = mock(PvPTogglePlugin.class);
-        pvpManager = mock(PvPManager.class);
-        playtimeManager = mock(PlaytimeManager.class);
-        player = mock(Player.class);
-        scheduler = mock(BukkitScheduler.class);
-        FileConfiguration config = mock(FileConfiguration.class);
-
-        when(plugin.getPvPManager()).thenReturn(pvpManager);
-        when(plugin.getPlaytimeManager()).thenReturn(playtimeManager);
-        when(plugin.getConfig()).thenReturn(config);
-        when(player.getUniqueId()).thenReturn(playerId);
-
-        listener = new PlayerListener(plugin);
-
-        mockedBukkit = mockStatic(Bukkit.class);
-        mockedBukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
-
-        mockedMessageUtil = mockStatic(MessageUtil.class);
+        server = new TestServer(folder);
+        listener = new PlayerListener(server.plugin);
+        player = server.join("Steve");
     }
 
     @AfterEach
     void tearDown() {
-        if (mockedBukkit != null) {
-            mockedBukkit.close();
-        }
-        if (mockedMessageUtil != null) {
-            mockedMessageUtil.close();
-        }
+        server.close();
     }
 
     @Test
-    void testOnPlayerJoin_NoDebt() {
-        PlayerData data = new PlayerData();
-        data.setPvpDebtSeconds(0);
-        when(pvpManager.getPlayerData(playerId)).thenReturn(data);
+    void remindsOnlyPlayersInDebt() {
+        listener.onPlayerJoin(new PlayerJoinEvent(player, ""));
+        verify(server.scheduler, never()).runTaskLater(any(), any(Runnable.class), anyLong());
 
-        PlayerJoinEvent event = new PlayerJoinEvent(player, "Joined");
-        listener.onPlayerJoin(event);
+        server.data(player).setPvpDebtSeconds(100);
+        listener.onPlayerJoin(new PlayerJoinEvent(player, ""));
+        ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
+        verify(server.scheduler).runTaskLater(eq(server.plugin), task.capture(), eq(40L));
 
-        verify(pvpManager).getPlayerData(playerId);
+        server.data(player).setPvpDebtSeconds(95);
+        task.getValue().run();
+        verify(player).sendMessage(contains("1m 35s"));
 
-        verify(scheduler, never()).runTaskLater(any(), any(Runnable.class), anyLong());
+        server.data(player).setPvpDebtSeconds(0);
+        task.getValue().run();
+        verify(player, times(1)).sendMessage(anyString());
     }
 
     @Test
-    void testOnPlayerJoin_HasDebt_HasBypass() {
-        PlayerData data = new PlayerData();
-        data.setPvpDebtSeconds(100);
-        when(pvpManager.getPlayerData(playerId)).thenReturn(data);
-        when(player.hasPermission("pvptoggle.bypass")).thenReturn(true);
-
-        PlayerJoinEvent event = new PlayerJoinEvent(player, "Joined");
-        listener.onPlayerJoin(event);
-
-        verify(scheduler, never()).runTaskLater(any(), any(Runnable.class), anyLong());
-    }
-
-    @Test
-    void testOnPlayerJoin_HasDebt_NoBypass_PlayerOnline() {
-        PlayerData data = new PlayerData();
-        data.setPvpDebtSeconds(100);
-        when(pvpManager.getPlayerData(playerId)).thenReturn(data);
-        when(player.hasPermission("pvptoggle.bypass")).thenReturn(false);
-        when(player.isOnline()).thenReturn(true);
-
-        mockedMessageUtil.when(() -> MessageUtil.formatTime(100)).thenReturn("1m 40s");
-
-        PlayerJoinEvent event = new PlayerJoinEvent(player, "Joined");
-        listener.onPlayerJoin(event);
-
-        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(scheduler).runTaskLater(eq(plugin), runnableCaptor.capture(), eq(40L));
-
-        // Execute the scheduled task
-        runnableCaptor.getValue().run();
-
-        mockedMessageUtil.verify(() -> MessageUtil.send(eq(player), eq("&c&l⚔ You have forced PvP time remaining: &f1m 40s")));
-    }
-
-    @Test
-    void testOnPlayerJoin_HasDebt_NoBypass_PlayerOffline() {
-        PlayerData data = new PlayerData();
-        data.setPvpDebtSeconds(100);
-        when(pvpManager.getPlayerData(playerId)).thenReturn(data);
-        when(player.hasPermission("pvptoggle.bypass")).thenReturn(false);
-        when(player.isOnline()).thenReturn(false);
-
-        PlayerJoinEvent event = new PlayerJoinEvent(player, "Joined");
-        listener.onPlayerJoin(event);
-
-        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(scheduler).runTaskLater(eq(plugin), runnableCaptor.capture(), eq(40L));
-
-        // Execute the scheduled task
-        runnableCaptor.getValue().run();
-
-        // Should not send message if offline
-        mockedMessageUtil.verify(() -> MessageUtil.send(any(), any()), never());
-    }
-
-    @Test
-    void testOnPlayerQuit() {
-        PlayerQuitEvent event = new PlayerQuitEvent(player, "Quit");
-        listener.onPlayerQuit(event);
-
-        verify(pvpManager).requestSave();
-        verify(playtimeManager).handleQuit(playerId);
+    void quittingSavesAndDropsRuntimeState() {
+        server.zones.setPosition(player.getUniqueId(), 0, new Location(server.world, 0, 0, 0));
+        listener.onPlayerQuit(new PlayerQuitEvent(player, ""));
+        verify(server.scheduler).runTaskLaterAsynchronously(eq(server.plugin), any(Runnable.class), anyLong());
+        verify(server.scoreboards).handleQuit(player.getUniqueId());
+        assertNull(server.zones.getSelection(player.getUniqueId()));
     }
 }

@@ -1,20 +1,17 @@
 package org.SSoggy.SSoggyPvP.model;
 
+/** Written on the main thread, read by the async save task. */
 public class PlayerData {
+
+    /** Marks data saved before cycle progress was stored; it is derived from the totals on first use. */
+    public static final long PROGRESS_UNKNOWN = -1;
 
     private volatile boolean pvpEnabled;
     private volatile long totalPlaytimeSeconds;
-    private volatile int processedCycles;   // how many cycles converted to debt
+    private volatile int processedCycles;
+    private volatile long cycleProgressSeconds = PROGRESS_UNKNOWN;
     private volatile long pvpDebtSeconds;
-    private volatile boolean scoreboardEnabled;
-
-    public PlayerData() {
-        this.pvpEnabled = false;
-        this.totalPlaytimeSeconds = 0;
-        this.processedCycles = 0;
-        this.pvpDebtSeconds = 0;
-        this.scoreboardEnabled = true;
-    }
+    private volatile boolean scoreboardEnabled = true;
 
     public boolean isPvpEnabled() {
         return pvpEnabled;
@@ -29,7 +26,7 @@ public class PlayerData {
     }
 
     public void setTotalPlaytimeSeconds(long totalPlaytimeSeconds) {
-        this.totalPlaytimeSeconds = totalPlaytimeSeconds;
+        this.totalPlaytimeSeconds = Math.max(0, totalPlaytimeSeconds);
     }
 
     public int getProcessedCycles() {
@@ -37,7 +34,16 @@ public class PlayerData {
     }
 
     public void setProcessedCycles(int processedCycles) {
-        this.processedCycles = processedCycles;
+        this.processedCycles = Math.max(0, processedCycles);
+    }
+
+    /** Playtime counted towards the next cycle, or {@link #PROGRESS_UNKNOWN}. */
+    public long getCycleProgressSeconds() {
+        return cycleProgressSeconds;
+    }
+
+    public void setCycleProgressSeconds(long cycleProgressSeconds) {
+        this.cycleProgressSeconds = cycleProgressSeconds;
     }
 
     public long getPvpDebtSeconds() {

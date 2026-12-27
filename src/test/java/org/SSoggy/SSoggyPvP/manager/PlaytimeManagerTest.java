@@ -1,23 +1,19 @@
 package org.SSoggy.SSoggyPvP.manager;
 
+import java.io.File;
 import java.util.List;
-import java.util.UUID;
-import java.util.logging.Logger;
 
-import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
+import org.junit.jupiter.api.io.TempDir;
 
-import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
+import org.SSoggy.SSoggyPvP.TestServer;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
-import org.SSoggy.SSoggyPvP.util.MessageUtil;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -25,278 +21,297 @@ import static org.mockito.Mockito.*;
 
 class PlaytimeManagerTest {
 
-    private PvPTogglePlugin plugin;
-    private FileConfiguration config;
-    private PvPManager pvpManager;
-    private PlaytimeManager playtimeManager;
+    @TempDir
+    File folder;
+    private TestServer server;
     private Player player;
     private PlayerData data;
-    private final UUID playerId = UUID.randomUUID();
-    private MockedStatic<Bukkit> mockedBukkit;
-    private MockedStatic<MessageUtil> mockedMessageUtil;
 
     @BeforeEach
     void setUp() {
-        plugin = mock(PvPTogglePlugin.class);
-        config = mock(FileConfiguration.class);
-        pvpManager = mock(PvPManager.class);
-        Logger logger = mock(Logger.class);
-
-        when(plugin.getConfig()).thenReturn(config);
-        when(plugin.getLogger()).thenReturn(logger);
-        when(plugin.getPvPManager()).thenReturn(pvpManager);
-
-        // explicit defaults (mockito returns 0/false for unstubbed primitives, so stub everything)
-        when(config.getInt("playtime.minutes-per-cycle", -1)).thenReturn(1); // 60s cycle
-        when(config.getInt("playtime.hours-per-cycle", 1)).thenReturn(1);
-        when(config.getInt("playtime.debt-ratio-seconds-per-minute", -1)).thenReturn(-1);
-        when(config.getInt("playtime.forced-seconds", -1)).thenReturn(30);
-        when(config.getInt("playtime.forced-minutes", 20)).thenReturn(20);
-        when(config.getLong("playtime.max-debt-seconds", 0)).thenReturn(0L);
-        when(config.getBoolean("playtime.solo-accumulate", true)).thenReturn(true);
-        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(false);
-        when(config.getBoolean("playtime.announce-debt", true)).thenReturn(true);
-        when(config.getBoolean("playtime.actionbar-countdown", true)).thenReturn(false);
-        when(config.getLong("playtime.chat-reminder-interval", 0)).thenReturn(0L);
-        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(false);
-
-        player = mock(Player.class);
-        data = new PlayerData();
-        when(player.getUniqueId()).thenReturn(playerId);
-        when(player.hasPermission("pvptoggle.bypass")).thenReturn(false);
-        when(pvpManager.getPlayerData(playerId)).thenReturn(data);
-
-        playtimeManager = new PlaytimeManager(plugin);
-
-        mockedBukkit = mockStatic(Bukkit.class);
-        mockedBukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player));
-
-        mockedMessageUtil = mockStatic(MessageUtil.class);
-        mockedMessageUtil.when(() -> MessageUtil.formatTime(anyLong())).thenReturn("10s");
+        server = new TestServer(folder);
+        player = server.join("Steve");
+        data = server.data(player);
+        configure("minutes-per-cycle", 1);
+        configure("forced-seconds", 30);
     }
 
     @AfterEach
     void tearDown() {
-        mockedBukkit.close();
-        mockedMessageUtil.close();
+        server.close();
+    }
+
+    private void configure(String key, Object value) {
+        server.config.set("playtime." + key, value);
+        server.playtime.loadConfigValues();
+    }
+
+    private void tick(int seconds) {
+        for (int i = 0; i < seconds; i++) server.playtime.tick();
     }
 
     @Test
-    void testCycleMilestoneAddsDebt() {
-        data.setTotalPlaytimeSeconds(59); // one second short of the 60s cycle
+    void finishedCycleAddsDebt() {
+        tick(59);
+        assertEquals(0, data.getPvpDebtSeconds());
+        assertEquals(1, server.playtime.getSecondsUntilForcedPvP(player));
 
-        playtimeManager.updatePlayerTimesAndDebt();
-
+        tick(1);
         assertEquals(60, data.getTotalPlaytimeSeconds());
         assertEquals(1, data.getProcessedCycles());
-        assertEquals(30, data.getPvpDebtSeconds()); // solo-forced=false and 1 player online -> no decrement
-        mockedMessageUtil.verify(() -> MessageUtil.send(eq(player), contains("Forced PvP activated")));
+        assertEquals(30, data.getPvpDebtSeconds()); // alone, so it does not count down yet
+        verify(player).sendMessage(contains("forced on for §f30s"));
     }
 
     @Test
-    void testDebtDecrementsAndEndsWhenSoloForced() {
-        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
-        playtimeManager.loadConfigValues();
-        data.setPvpDebtSeconds(2);
+    void debtCountsDownOnlyWithCompany() {
+        data.setPvpDebtSeconds(10);
+        tick(3);
+        assertEquals(10, data.getPvpDebtSeconds());
 
-        playtimeManager.updatePlayerTimesAndDebt();
-        assertEquals(1, data.getPvpDebtSeconds());
+        server.join("Alex");
+        tick(3);
+        assertEquals(7, data.getPvpDebtSeconds());
 
-        playtimeManager.updatePlayerTimesAndDebt();
+        configure("min-players", 3);
+        tick(3);
+        assertEquals(7, data.getPvpDebtSeconds());
+
+        configure("solo-forced", true);
+        tick(7);
         assertEquals(0, data.getPvpDebtSeconds());
-        mockedMessageUtil.verify(() -> MessageUtil.send(eq(player), contains("ended")));
+        verify(player).sendMessage(contains("forced PvP is over"));
     }
 
     @Test
-    void testMaxDebtCap() {
-        when(config.getLong("playtime.max-debt-seconds", 0)).thenReturn(10L);
-        when(config.getInt("playtime.forced-seconds", -1)).thenReturn(1200);
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(59);
-
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        assertEquals(10, data.getPvpDebtSeconds()); // capped instead of 1200
+    void soloAccumulateOff() {
+        configure("solo-accumulate", false);
+        tick(5);
+        assertEquals(0, data.getTotalPlaytimeSeconds());
+        server.join("Alex");
+        tick(5);
+        assertEquals(5, data.getTotalPlaytimeSeconds());
     }
 
     @Test
-    void testDebtRatioPerMinute() {
-        when(config.getInt("playtime.minutes-per-cycle", -1)).thenReturn(60); // 3600s cycle
-        when(config.getInt("playtime.debt-ratio-seconds-per-minute", -1)).thenReturn(5); // 5s debt per minute
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(3599);
+    void shorteningTheCycleDoesNotDumpDebtOnExistingPlayers() {
+        // 100 hours played, 100 one-hour cycles already handled
+        configure("minutes-per-cycle", 60);
+        data.setTotalPlaytimeSeconds(360_000);
+        data.setProcessedCycles(100);
+        tick(1);
 
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        assertEquals(60 * 5, data.getPvpDebtSeconds()); // 60 minutes * 5s ratio
-    }
-
-    @Test
-    void testNewPlayerGraceSkipsDebt() {
-        when(config.getInt("playtime.new-player-grace-minutes", 0)).thenReturn(2); // 120s grace
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(59); // 60s cycle
-
-        playtimeManager.updatePlayerTimesAndDebt(); // playtime -> 60, cycle crossed, but 60 < 120 grace
+        configure("minutes-per-cycle", 10);
+        tick(1);
 
         assertEquals(0, data.getPvpDebtSeconds());
-        assertEquals(1, data.getProcessedCycles()); // cycle consumed without debt
+        assertEquals(598, server.playtime.getSecondsUntilForcedPvP(player));
     }
 
     @Test
-    void testDebtAppliesAfterGraceExpires() {
-        when(config.getInt("playtime.new-player-grace-minutes", 0)).thenReturn(2); // 120s grace
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(59);
+    void lengtheningTheCycleDoesNotSuspendForcedPvP() {
+        data.setTotalPlaytimeSeconds(6000);
+        data.setProcessedCycles(100);
+        tick(1);
 
-        playtimeManager.updatePlayerTimesAndDebt(); // playtime -> 60, cycle 1 crossed during grace
+        configure("minutes-per-cycle", 2);
+
+        assertEquals(119, server.playtime.getSecondsUntilForcedPvP(player));
+        tick(119);
+        assertEquals(30, data.getPvpDebtSeconds());
+    }
+
+    @Test
+    void progressOfOldDataIsDerivedFromTheTotal() {
+        data.setTotalPlaytimeSeconds(170); // two cycles and 50 seconds
+        data.setProcessedCycles(2);
+        assertEquals(10, server.playtime.getSecondsUntilForcedPvP(player));
+        tick(10);
+        assertEquals(30, data.getPvpDebtSeconds());
+        assertEquals(3, data.getProcessedCycles());
+    }
+
+    @Test
+    void ratioReplacesForcedSeconds() {
+        configure("minutes-per-cycle", 2);
+        configure("debt-ratio-seconds-per-minute", 5);
+        tick(120);
+        assertEquals(10, data.getPvpDebtSeconds());
+    }
+
+    @Test
+    void ratioOfZeroNeverForcesOrAnnounces() {
+        configure("debt-ratio-seconds-per-minute", 0);
+        tick(60);
         assertEquals(0, data.getPvpDebtSeconds());
-
-        data.setTotalPlaytimeSeconds(119);
-        playtimeManager.updatePlayerTimesAndDebt(); // playtime -> 120, cycle 2 crossed, grace over
-
-        assertEquals(30, data.getPvpDebtSeconds()); // exactly one new cycle past the grace period
+        assertEquals(-1, server.playtime.getSecondsUntilForcedPvP(player));
+        verify(player, never()).sendMessage(anyString());
     }
 
     @Test
-    void testBypassSkipsDebt() {
+    void legacyKeysStillWork() {
+        server.config.set("playtime", null);
+        server.config.set("playtime.hours-per-cycle", 2);
+        server.config.set("playtime.forced-minutes", 5);
+        server.playtime.loadConfigValues();
+
+        assertEquals(7200, server.playtime.getSecondsUntilForcedPvP(player));
+        data.setCycleProgressSeconds(7199);
+        tick(1);
+        assertEquals(300, data.getPvpDebtSeconds());
+    }
+
+    @Test
+    void capLimitsCyclesButKeepsDebtSetByAnAdmin() {
+        configure("max-debt-seconds", 40);
+        tick(120);
+        assertEquals(40, data.getPvpDebtSeconds());
+        verify(player, times(1)).sendMessage(contains("extended"));
+
+        data.setPvpDebtSeconds(500);
+        tick(60);
+        assertEquals(500, data.getPvpDebtSeconds());
+        verify(player, times(1)).sendMessage(contains("extended"));
+    }
+
+    @Test
+    void gracePeriodSkipsEarlyCyclesAndTheCountdownKnows() {
+        configure("new-player-grace-minutes", 3);
+        assertEquals(180, server.playtime.getSecondsUntilForcedPvP(player));
+        tick(179);
+        assertEquals(0, data.getPvpDebtSeconds());
+        assertEquals(1, server.playtime.getSecondsUntilForcedPvP(player));
+        tick(1);
+        assertEquals(30, data.getPvpDebtSeconds());
+    }
+
+    @Test
+    void bypassCountsPlaytimeWithoutDebt() {
         when(player.hasPermission("pvptoggle.bypass")).thenReturn(true);
-        data.setTotalPlaytimeSeconds(59);
-
-        playtimeManager.updatePlayerTimesAndDebt();
-
+        tick(60);
+        assertEquals(60, data.getTotalPlaytimeSeconds());
         assertEquals(0, data.getPvpDebtSeconds());
-        mockedMessageUtil.verify(() -> MessageUtil.send(any(), anyString()), never());
     }
 
     @Test
-    void testNoAccumulateWhenSoloAndDisabled() {
-        when(config.getBoolean("playtime.solo-accumulate", true)).thenReturn(false);
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(10);
+    void disabledWorldPausesEverything() {
+        server.join("Alex");
+        data.setPvpDebtSeconds(20);
+        configure("disabled-worlds", List.of("Lobby"));
+        TestServer.place(player, TestServer.world("lobby"), 0, 0, 0);
 
-        playtimeManager.updatePlayerTimesAndDebt();
+        tick(5);
+        assertEquals(20, data.getPvpDebtSeconds());
+        assertEquals(0, data.getTotalPlaytimeSeconds());
+        assertFalse(server.pvp.isForcedPvP(player));
 
-        assertEquals(10, data.getTotalPlaytimeSeconds()); // 1 player online, solo-accumulate=false -> no gain
+        TestServer.place(player, server.world, 0, 0, 0);
+        tick(5);
+        assertEquals(15, data.getPvpDebtSeconds());
+        assertTrue(server.pvp.isForcedPvP(player));
     }
 
     @Test
-    void testNoAnnounceWhenDebtDoesNotIncrease() {
-        // ratio 0 -> milestones add no debt -> no announcement/sound/title
-        when(config.getInt("playtime.debt-ratio-seconds-per-minute", -1)).thenReturn(0);
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(59);
-
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        assertEquals(0, data.getPvpDebtSeconds());
-        assertEquals(1, data.getProcessedCycles());
-        mockedMessageUtil.verify(() -> MessageUtil.send(any(), anyString()), never());
+    void turnedOffKeepsDebtButForcesNobody() {
+        data.setPvpDebtSeconds(20);
+        configure("enabled", false);
+        tick(70);
+        assertEquals(20, data.getPvpDebtSeconds());
+        assertFalse(server.pvp.isForcedPvP(player));
     }
 
     @Test
-    void testNoSecondAnnounceWhenCapped() {
-        when(config.getLong("playtime.max-debt-seconds", 0)).thenReturn(10L);
-        when(config.getInt("playtime.forced-seconds", -1)).thenReturn(1200);
-        playtimeManager.loadConfigValues();
-        data.setTotalPlaytimeSeconds(59);
+    void afkPlayersNeitherEarnNorServeDebt() {
+        server.join("Alex");
+        configure("minutes-per-cycle", 60);
+        configure("afk-minutes", 1);
+        data.setPvpDebtSeconds(500);
+        tick(100);
+        assertEquals(59, data.getTotalPlaytimeSeconds());
+        assertEquals(441, data.getPvpDebtSeconds());
 
-        playtimeManager.updatePlayerTimesAndDebt(); // debt capped at 10, announced once
-        assertEquals(10, data.getPvpDebtSeconds());
-
-        data.setTotalPlaytimeSeconds(119);
-        playtimeManager.updatePlayerTimesAndDebt(); // would be 1210, still capped at 10
-
-        assertEquals(10, data.getPvpDebtSeconds());
-        // exactly one announcement (the initial activation), no "extended" spam
-        mockedMessageUtil.verify(() -> MessageUtil.send(eq(player), contains("Forced PvP activated")), times(1));
-        mockedMessageUtil.verify(() -> MessageUtil.send(any(), contains("extended")), never());
+        when(player.getLocation()).thenReturn(new Location(server.world, 0, 64, 0, 90f, 10f));
+        tick(1);
+        assertEquals(440, data.getPvpDebtSeconds());
     }
 
     @Test
-    void testBossBarRemovedWhenDisabledAfterReload() {
-        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
-        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
-        playtimeManager.loadConfigValues();
-
-        BossBar bar = mock(BossBar.class);
-        mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
-                .thenReturn(bar);
-
-        data.setPvpDebtSeconds(100);
-        playtimeManager.updatePlayerTimesAndDebt();
-        verify(bar).addPlayer(player);
-
-        // admin disables boss bars and reloads -> bar must disappear on next tick
-        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(false);
-        playtimeManager.loadConfigValues();
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        verify(bar).removeAll();
-    }
-
-    @Test
-    void testBossBarAppearanceReappliedAfterReload() {
-        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
-        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
-        when(config.getString("playtime.bossbar.color")).thenReturn("BLUE");
-        playtimeManager.loadConfigValues();
-
-        BossBar bar = mock(BossBar.class);
-        mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
-                .thenReturn(bar);
-
-        data.setPvpDebtSeconds(100);
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        // reload with a different color -> existing bar gets the new appearance
-        when(config.getString("playtime.bossbar.color")).thenReturn("GREEN");
-        playtimeManager.loadConfigValues();
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        verify(bar, atLeastOnce()).setColor(BarColor.GREEN);
-        verify(bar, atLeastOnce()).setStyle(any(BarStyle.class));
-    }
-
-    @Test
-    void testBossBarCreatedWhileInDebtAndRemovedWhenDone() {
-        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
-        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
-        playtimeManager.loadConfigValues();
-
-        BossBar bar = mock(BossBar.class);
-        mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
-                .thenReturn(bar);
-
+    void accumulateWhileForcedOff() {
+        configure("accumulate-while-forced", false);
         data.setPvpDebtSeconds(5);
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        verify(bar).addPlayer(player);
-        verify(bar).setProgress(anyDouble());
-        verify(bar, never()).removeAll();
-
-        data.setPvpDebtSeconds(1);
-        playtimeManager.updatePlayerTimesAndDebt();
-
-        assertEquals(0, data.getPvpDebtSeconds());
-        verify(bar).removeAll();
+        tick(5);
+        assertEquals(0, data.getTotalPlaytimeSeconds());
     }
 
     @Test
-    void testHandleQuitRemovesBossBar() {
-        when(config.getBoolean("playtime.bossbar.enabled", true)).thenReturn(true);
-        when(config.getBoolean("playtime.solo-forced", false)).thenReturn(true);
-        playtimeManager.loadConfigValues();
+    void fightingReducesDebt() {
+        Player victim = server.join("Alex");
+        configure("kill-reduces-debt-seconds", 60);
+        configure("death-reduces-debt-seconds", 100);
+        data.setPvpDebtSeconds(90);
+        server.data(victim).setPvpDebtSeconds(80);
 
-        BossBar bar = mock(BossBar.class);
-        mockedBukkit.when(() -> Bukkit.createBossBar(anyString(), any(BarColor.class), any(BarStyle.class)))
-                .thenReturn(bar);
+        server.playtime.handlePvPKill(player, victim);
 
+        assertEquals(30, data.getPvpDebtSeconds());
+        verify(player).sendMessage(contains("reduced your forced PvP to §f30s"));
+        assertEquals(0, server.data(victim).getPvpDebtSeconds());
+        verify(victim).sendMessage(contains("forced PvP is over"));
+    }
+
+    @Test
+    void chatReminderWaitsForItsInterval() {
+        configure("chat-reminder-interval", 10);
         data.setPvpDebtSeconds(100);
-        playtimeManager.updatePlayerTimesAndDebt();
-        verify(bar).addPlayer(player);
+        tick(9);
+        verify(player, never()).sendMessage(anyString());
+        tick(11);
+        verify(player, times(2)).sendMessage(contains("remaining"));
+    }
 
-        playtimeManager.handleQuit(playerId);
+    @Test
+    void bossBarFollowsDebtReloadAndQuit() {
+        server.join("Alex");
+        data.setPvpDebtSeconds(60);
+        tick(30);
+        BossBar bar = server.bossBars.get(0);
+        assertEquals(1, server.bossBars.size());
+        verify(bar).addPlayer(player);
+        verify(bar).setProgress(30.0 / 59);
+
+        configure("bossbar.color", "BLUE");
+        tick(1);
+        verify(bar).setColor(BarColor.BLUE);
+
+        configure("bossbar.enabled", false);
+        tick(1);
         verify(bar).removeAll();
+
+        configure("bossbar.enabled", true);
+        tick(1);
+        server.playtime.handleQuit(player.getUniqueId());
+        verify(server.bossBars.get(1)).removeAll();
+    }
+
+    @Test
+    void stoppingRemovesEveryBar() {
+        data.setPvpDebtSeconds(60);
+        tick(1);
+        server.playtime.stop();
+        verify(server.bossBars.get(0)).removeAll();
+    }
+
+    @Test
+    void invalidNumbersFallBackWithAWarning() {
+        configure("minutes-per-cycle", 0);
+        assertEquals(3600, server.playtime.getSecondsUntilForcedPvP(player));
+        assertTrue(server.log.stream().anyMatch(line -> line.contains("playtime.minutes-per-cycle")), server.log::toString);
+    }
+
+    @Test
+    void saveIntervalOfZeroDoesNotSaveEveryTick() {
+        server.config.set("save-interval", 0);
+        server.playtime.start();
+        verify(server.scheduler).runTaskTimerAsynchronously(eq(server.plugin), any(Runnable.class), eq(6000L), eq(6000L));
     }
 }

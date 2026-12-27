@@ -1,214 +1,161 @@
 package org.SSoggy.SSoggyPvP.command;
 
+import java.io.File;
 import java.util.List;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
+import org.junit.jupiter.api.io.TempDir;
 
-import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.manager.PvPManager;
-import org.SSoggy.SSoggyPvP.manager.ZoneManager;
-import org.SSoggy.SSoggyPvP.model.PlayerData;
-import org.SSoggy.SSoggyPvP.model.PvPZone;
+import org.SSoggy.SSoggyPvP.TestServer;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PvPAdminCommandTest {
 
-    private PvPTogglePlugin plugin;
-    private PvPManager pvpManager;
-    private ZoneManager zoneManager;
-    private FileConfiguration config;
+    @TempDir
+    File folder;
+    private TestServer server;
     private PvPAdminCommand command;
-    private CommandSender sender;
-    private MockedStatic<Bukkit> mockedBukkit;
+    private Player admin;
+    private OfflinePlayer steve;
 
     @BeforeEach
     void setUp() {
-        plugin = mock(PvPTogglePlugin.class);
-        pvpManager = mock(PvPManager.class);
-        zoneManager = mock(ZoneManager.class);
-        config = mock(FileConfiguration.class);
-
-        when(plugin.getPvPManager()).thenReturn(pvpManager);
-        when(plugin.getZoneManager()).thenReturn(zoneManager);
-        when(plugin.getConfig()).thenReturn(config);
-
-        sender = mock(CommandSender.class);
-        when(sender.hasPermission("pvptoggle.admin")).thenReturn(true);
-
-        command = new PvPAdminCommand(plugin);
-        mockedBukkit = mockStatic(Bukkit.class);
+        server = new TestServer(folder);
+        command = new PvPAdminCommand(server.plugin);
+        admin = server.join("Admin");
+        when(admin.hasPermission("pvptoggle.admin")).thenReturn(true);
+        steve = mock(OfflinePlayer.class);
+        when(steve.getName()).thenReturn("Steve");
+        when(steve.getUniqueId()).thenReturn(UUID.randomUUID());
+        server.bukkit.when(Bukkit::getOfflinePlayers).thenReturn(new OfflinePlayer[]{steve});
+        server.bukkit.when(() -> Bukkit.getPlayerExact("Admin")).thenReturn(admin);
     }
 
     @AfterEach
     void tearDown() {
-        mockedBukkit.close();
+        server.close();
+    }
+
+    private void run(CommandSender sender, String line) {
+        assertTrue(command.onCommand(sender, null, "pvpadmin", line.isEmpty() ? new String[0] : line.split(" ")));
+    }
+
+    private List<String> complete(CommandSender sender, String line) {
+        return command.onTabComplete(sender, null, "pvpadmin", line.split(" ", -1));
+    }
+
+    private long steveDebt() {
+        return server.pvp.getPlayerData(steve.getUniqueId()).getPvpDebtSeconds();
     }
 
     @Test
-    void testNoPermission() {
-        when(sender.hasPermission("pvptoggle.admin")).thenReturn(false);
-
-        boolean result = command.onCommand(sender, null, "pvpadmin", new String[]{"reload"});
-
-        assertTrue(result);
-        verify(sender).sendMessage(contains("don't have permission"));
-        verify(plugin, never()).reloadPluginConfig();
+    void needsPermissionForCommandsAndCompletion() {
+        Player nobody = server.join("Nobody");
+        run(nobody, "reload");
+        verify(nobody).sendMessage(contains("don't have permission"));
+        verify(server.plugin, never()).reloadPluginConfig();
+        assertEquals(List.of(), complete(nobody, ""));
+        assertEquals(List.of(), complete(nobody, "player "));
     }
 
     @Test
-    void testNoArgsShowsHelp() {
-        command.onCommand(sender, null, "pvpadmin", new String[0]);
-        verify(sender, atLeastOnce()).sendMessage(contains("pvpadmin"));
+    void zoneLifecycle() {
+        run(admin, "zone create arena");
+        verify(admin).sendMessage(contains("Select two corners"));
+
+        server.zones.setPosition(admin.getUniqueId(), 0, new Location(server.world, 0, 0, 0));
+        server.zones.setPosition(admin.getUniqueId(), 1, new Location(server.world, 9, 4, 1));
+        run(admin, "zone create bad.name");
+        verify(admin).sendMessage(contains("Invalid zone name"));
+        run(admin, "zone create Arena");
+        verify(admin).sendMessage(contains("(10 x 5 x 2 blocks)"));
+        run(admin, "zone create arena");
+        verify(admin).sendMessage(contains("already exists"));
+
+        run(admin, "zone list");
+        verify(admin).sendMessage(contains("PvP zones (1)"));
+        run(admin, "zone info arena");
+        verify(admin).sendMessage("§7To: §f9, 4, 1");
+        assertEquals(List.of("Arena"), complete(admin, "zone delete a"));
+
+        run(admin, "zone delete arena");
+        run(admin, "zone delete arena");
+        verify(admin).sendMessage(contains("Deleted zone"));
+        verify(admin).sendMessage(contains("There is no zone"));
     }
 
     @Test
-    void testUnknownSubcommandShowsHelp() {
-        command.onCommand(sender, null, "pvpadmin", new String[]{"bogus"});
-        verify(sender, atLeastOnce()).sendMessage(contains("pvpadmin"));
+    void offlinePlayersCanBeManagedAndChangesAreSaved() {
+        run(admin, "player steve setdebt 1h30m");
+        assertEquals(5400, steveDebt());
+        verify(admin).sendMessage(contains("Steve §ato §f1h 30m 0s"));
+        verify(server.scheduler).runTaskLaterAsynchronously(any(), any(Runnable.class), anyLong());
+
+        run(admin, "player Steve setdebt banana");
+        run(admin, "player Steve setdebt");
+        assertEquals(5400, steveDebt());
+        verify(admin, times(2)).sendMessage(contains("Usage: /pvpadmin player <name> setdebt"));
+
+        run(admin, "player Steve setpvp ON");
+        assertTrue(server.pvp.getPlayerData(steve.getUniqueId()).isPvpEnabled());
+        run(admin, "player Steve setpvp maybe");
+        verify(admin).sendMessage(contains("setpvp <on|off>"));
+
+        run(admin, "player Steve info");
+        verify(admin).sendMessage("§7Forced PvP debt: §f1h 30m 0s");
+        run(admin, "player Steve reset");
+        assertEquals(0, steveDebt());
+
+        run(admin, "player Ghost info");
+        verify(admin).sendMessage(contains("never joined"));
     }
 
     @Test
-    void testZoneCreateInvalidName() {
-        Player player = mock(Player.class);
-        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
-        when(player.hasPermission("pvptoggle.admin")).thenReturn(true);
-        when(player.spigot()).thenReturn(mock(Player.Spigot.class));
-
-        command.onCommand(player, null, "pvpadmin", new String[]{"zone", "create", "bad.name!"});
-
-        verify(player).sendMessage(contains("Invalid zone name"));
-        verify(zoneManager, never()).createZone(anyString(), any());
+    void warnsWhenDebtHasNoEffect() {
+        when(admin.hasPermission("pvptoggle.bypass")).thenReturn(true);
+        run(admin, "player Admin setdebt 20m");
+        verify(admin).sendMessage(contains("no effect right now"));
     }
 
     @Test
-    void testZoneCreateSuccess() {
-        Player player = mock(Player.class);
-        UUID id = UUID.randomUUID();
-        when(player.getUniqueId()).thenReturn(id);
-        when(player.hasPermission("pvptoggle.admin")).thenReturn(true);
-        when(player.spigot()).thenReturn(mock(Player.Spigot.class));
-        when(zoneManager.createZone("arena", id)).thenReturn(true);
-        when(zoneManager.getZone("arena")).thenReturn(null,
-                new PvPZone("arena", "world", new PvPZone.Corners(0, 0, 0, 9, 9, 9)));
-
-        command.onCommand(player, null, "pvpadmin", new String[]{"zone", "create", "arena"});
-
-        verify(player).sendMessage(contains("created successfully"));
-        verify(player).sendMessage(contains("10 × 10 × 10"));
+    void incompleteCommandsShowUsage() {
+        run(admin, "");
+        verify(admin).sendMessage(contains("admin commands"));
+        for (String line : new String[]{"zone", "zone create", "zone bogus x"}) run(admin, line);
+        verify(admin, times(3)).sendMessage(contains("Usage: /pvpadmin zone"));
+        for (String line : new String[]{"player", "player Steve", "player Steve bogus"}) run(admin, line);
+        verify(admin, times(3)).sendMessage(contains("Usage: /pvpadmin player"));
     }
 
     @Test
-    void testZoneDeleteNotFound() {
-        when(zoneManager.deleteZone("nope")).thenReturn(false);
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"zone", "delete", "nope"});
-
-        verify(sender).sendMessage(contains("not found"));
+    void consoleCannotUseTheWand() {
+        CommandSender console = mock(CommandSender.class);
+        when(console.hasPermission("pvptoggle.admin")).thenReturn(true);
+        run(console, "wand");
+        run(console, "zone create arena");
+        verify(console, times(2)).sendMessage(contains("Only players"));
     }
 
     @Test
-    void testZoneListEmpty() {
-        when(zoneManager.getZones()).thenReturn(List.of());
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"zone", "list"});
-
-        verify(sender).sendMessage(contains("No PvP zones"));
-    }
-
-    @Test
-    void testSetDebtParsesDuration() {
-        OfflinePlayer target = mock(OfflinePlayer.class);
-        UUID id = UUID.randomUUID();
-        when(target.getUniqueId()).thenReturn(id);
-        when(target.getName()).thenReturn("Steve");
-        PlayerData data = new PlayerData();
-        mockedBukkit.when(() -> Bukkit.getPlayerExact(anyString())).thenReturn(null);
-        mockedBukkit.when(Bukkit::getOfflinePlayers).thenReturn(new OfflinePlayer[]{target});
-        when(pvpManager.getPlayerData(id)).thenReturn(data);
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"player", "Steve", "setdebt", "1h30m"});
-
-        assertEquals(5400, data.getPvpDebtSeconds());
-        verify(sender).sendMessage(contains("set to"));
-    }
-
-    @Test
-    void testSetDebtRejectsGarbage() {
-        OfflinePlayer target = mock(OfflinePlayer.class);
-        UUID id = UUID.randomUUID();
-        when(target.getUniqueId()).thenReturn(id);
-        when(target.getName()).thenReturn("Steve");
-        PlayerData data = new PlayerData();
-        mockedBukkit.when(() -> Bukkit.getPlayerExact(anyString())).thenReturn(null);
-        mockedBukkit.when(Bukkit::getOfflinePlayers).thenReturn(new OfflinePlayer[]{target});
-        when(pvpManager.getPlayerData(id)).thenReturn(data);
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"player", "Steve", "setdebt", "banana"});
-
-        assertEquals(0, data.getPvpDebtSeconds());
-        verify(sender).sendMessage(contains("Invalid duration"));
-    }
-
-    @Test
-    void testSetPvp() {
-        OfflinePlayer target = mock(OfflinePlayer.class);
-        UUID id = UUID.randomUUID();
-        when(target.getUniqueId()).thenReturn(id);
-        when(target.getName()).thenReturn("Steve");
-        PlayerData data = new PlayerData();
-        data.setPvpEnabled(false);
-        mockedBukkit.when(() -> Bukkit.getPlayerExact(anyString())).thenReturn(null);
-        mockedBukkit.when(Bukkit::getOfflinePlayers).thenReturn(new OfflinePlayer[]{target});
-        when(pvpManager.getPlayerData(id)).thenReturn(data);
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"player", "Steve", "setpvp", "on"});
-
-        assertTrue(data.isPvpEnabled());
-        verify(sender).sendMessage(contains("set to"));
-    }
-
-    @Test
-    void testSetPvpRejectsBadValue() {
-        OfflinePlayer target = mock(OfflinePlayer.class);
-        UUID id = UUID.randomUUID();
-        when(target.getUniqueId()).thenReturn(id);
-        when(target.getName()).thenReturn("Steve");
-        PlayerData data = new PlayerData();
-        mockedBukkit.when(() -> Bukkit.getPlayerExact(anyString())).thenReturn(null);
-        mockedBukkit.when(Bukkit::getOfflinePlayers).thenReturn(new OfflinePlayer[]{target});
-        when(pvpManager.getPlayerData(id)).thenReturn(data);
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"player", "Steve", "setpvp", "maybe"});
-
-        assertFalse(data.isPvpEnabled());
-        verify(sender).sendMessage(contains("Usage"));
-    }
-
-    @Test
-    void testPlayerNotFound() {
-        mockedBukkit.when(() -> Bukkit.getPlayerExact(anyString())).thenReturn(null);
-        mockedBukkit.when(Bukkit::getOfflinePlayers).thenReturn(new OfflinePlayer[0]);
-
-        command.onCommand(sender, null, "pvpadmin", new String[]{"player", "Ghost", "info"});
-
-        verify(sender).sendMessage(contains("has never joined"));
-    }
-
-    @Test
-    void testTabCompleteFirstArg() {
-        List<String> result = command.onTabComplete(sender, null, "pvpadmin", new String[]{""});
-        assertTrue(result.containsAll(List.of("wand", "zone", "player", "reload")));
-        assertFalse(result.contains("simtime"));
+    void tabCompletion() {
+        assertEquals(List.of("wand", "zone", "player", "reload"), complete(admin, ""));
+        assertEquals(List.of("create", "delete", "list", "info"), complete(admin, "zone "));
+        assertEquals(List.of("Admin"), complete(admin, "player a"));
+        assertEquals(List.of("setdebt", "setpvp"), complete(admin, "player Admin set"));
+        assertEquals(List.of("on", "off"), complete(admin, "player Admin setpvp "));
+        assertEquals(List.of("20m"), complete(admin, "player Admin setdebt 2"));
+        assertEquals(List.of(), complete(admin, "zone create "));
+        assertEquals(List.of(), complete(admin, "reload "));
     }
 }

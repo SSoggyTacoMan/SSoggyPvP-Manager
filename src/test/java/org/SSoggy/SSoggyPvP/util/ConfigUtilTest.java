@@ -1,75 +1,50 @@
 package org.SSoggy.SSoggyPvP.util;
 
+import java.util.logging.Logger;
+
 import org.bukkit.Material;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.boss.BarColor;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import org.SSoggy.SSoggyPvP.TestServer;
+
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class ConfigUtilTest {
 
+    private static final Logger LOGGER = Logger.getAnonymousLogger();
+    private final YamlConfiguration config = new YamlConfiguration();
+
     @Test
-    void testGetWandMaterial_ValidMaterial() {
-        FileConfiguration config = mock(FileConfiguration.class);
-        when(config.getString("zone-wand-material")).thenReturn("STICK");
-
-        Material material = ConfigUtil.getWandMaterial(config);
-
-        assertEquals(Material.STICK, material);
+    void wandMaterial() {
+        assertEquals(Material.BLAZE_ROD, ConfigUtil.getWandMaterial(config));
+        config.set("zone-wand-material", " golden_axe ");
+        assertEquals(Material.GOLDEN_AXE, ConfigUtil.getWandMaterial(config));
+        for (String unusable : new String[]{"NOPE", "AIR", "WATER"}) {
+            config.set("zone-wand-material", unusable);
+            assertEquals(Material.BLAZE_ROD, ConfigUtil.getWandMaterial(config), unusable);
+        }
     }
 
     @Test
-    void testGetWandMaterial_InvalidMaterial() {
-        FileConfiguration config = mock(FileConfiguration.class);
-        when(config.getString("zone-wand-material")).thenReturn("INVALID_MAT");
-
-        Material material = ConfigUtil.getWandMaterial(config);
-
-        assertEquals(Material.BLAZE_ROD, material);
+    void messagesMissingFromAnOldConfigComeFromTheJar() {
+        config.setDefaults(TestServer.bundledConfig());
+        config.set("messages.debt-started", "forced: %time%");
+        assertEquals("forced: 5s", ConfigUtil.getMessage(config, "messages.debt-started", "%time%", "5s"));
+        assertEquals("&aSidebar on.", ConfigUtil.getMessage(config, "messages.board-on"));
+        assertEquals("", ConfigUtil.getMessage(config, "messages.unknown"));
     }
 
     @Test
-    void testGetWandMaterial_NullMaterial() {
-        FileConfiguration config = mock(FileConfiguration.class);
-        when(config.getString("zone-wand-material")).thenReturn(null);
-
-        Material material = ConfigUtil.getWandMaterial(config);
-
-        assertEquals(Material.BLAZE_ROD, material);
-    }
-
-    @Test
-    void testGetWandMaterial_LowerCaseMaterial() {
-        FileConfiguration config = mock(FileConfiguration.class);
-        when(config.getString("zone-wand-material")).thenReturn("stick");
-
-        Material material = ConfigUtil.getWandMaterial(config);
-
-        assertEquals(Material.STICK, material);
-    }
-
-    @Test
-    void testGetMessage_ReturnsConfiguredValue() {
-        FileConfiguration config = mock(FileConfiguration.class);
-        when(config.getString("messages.pvp-enabled", "default")).thenReturn("custom");
-
-        assertEquals("custom", ConfigUtil.getMessage(config, "messages.pvp-enabled", "default"));
-    }
-
-    @Test
-    void testGetMessage_FallsBackWhenKeyMissing() {
-        FileConfiguration config = mock(FileConfiguration.class);
-        when(config.getString("messages.unknown", "default")).thenReturn("default");
-
-        assertEquals("default", ConfigUtil.getMessage(config, "messages.unknown", "default"));
-    }
-
-    @Test
-    void testGetMessage_FallsBackWhenConfigReturnsNull() {
-        // mocked configs return null for unstubbed keys - the default must still win
-        FileConfiguration config = mock(FileConfiguration.class);
-
-        assertEquals("default", ConfigUtil.getMessage(config, "messages.anything", "default"));
+    void enumsAndNumbersFallBack() {
+        config.set("color", "blue");
+        assertEquals(BarColor.BLUE, ConfigUtil.getEnum(config, "color", BarColor.class, BarColor.RED, LOGGER));
+        config.set("color", "mauve");
+        assertEquals(BarColor.RED, ConfigUtil.getEnum(config, "color", BarColor.class, BarColor.RED, LOGGER));
+        config.set("number", -4);
+        assertEquals(7, ConfigUtil.getAtLeast(config, "number", 0, 7, LOGGER));
+        config.set("number", 4);
+        assertEquals(4, ConfigUtil.getAtLeast(config, "number", 0, 7, LOGGER));
     }
 }

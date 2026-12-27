@@ -1,66 +1,43 @@
 package org.SSoggy.SSoggyPvP.util;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class TimeUtil {
 
+    private static final Pattern SECONDS = Pattern.compile("\\d{1,18}");
+    private static final Pattern PART = Pattern.compile("\\G(\\d{1,12})([smhd]|$)");
+    private static final long MAX_SECONDS = 3650L * 86400;
+
     private TimeUtil() {}
 
-    private static final Pattern PART = Pattern.compile("(\\d+)([smhd]?)", Pattern.CASE_INSENSITIVE);
-
     /**
-     * Parses a duration string into seconds.
-     *
-     * Accepts plain seconds ("300"), a single suffixed value ("90s", "5m", "2h", "1d")
-     * or combinations ("1h30m", "2d4h"). Returns -1 when the input is invalid or negative.
+     * Parses plain seconds ("300") or suffixed parts ("90s", "20m", "1h30m", "2d4h") into seconds.
+     * A bare last number counts as seconds: "1h30" is an hour and 30 seconds.
+     * Returns -1 when the input is invalid or longer than ten years.
      */
     public static long parseDuration(String input) {
         if (input == null) return -1;
-        String s = input.trim().toLowerCase();
-        if (s.isEmpty()) return -1;
-
-        // plain number = seconds
-        if (s.matches("\\d+")) {
-            return parseSeconds(s);
+        String text = input.trim().toLowerCase(Locale.ROOT);
+        if (SECONDS.matcher(text).matches()) {
+            long seconds = Long.parseLong(text);
+            return seconds > MAX_SECONDS ? -1 : seconds;
         }
 
-        Matcher matcher = PART.matcher(s);
+        Matcher part = PART.matcher(text);
         long total = 0;
-        int consumed = 0;
-        while (matcher.find()) {
-            if (matcher.start() != consumed) return -1; // gap / invalid chars between parts
-            consumed = matcher.end();
-            long value;
-            try {
-                value = Long.parseLong(matcher.group(1));
-            } catch (NumberFormatException e) {
-                return -1;
-            }
-            long multiplier = switch (matcher.group(2)) {
-                case "" -> 1L;
-                case "s" -> 1L;
+        int end = 0;
+        while (part.find()) {
+            total += Long.parseLong(part.group(1)) * switch (part.group(2)) {
                 case "m" -> 60L;
                 case "h" -> 3600L;
                 case "d" -> 86400L;
-                default -> -1L;
+                default -> 1L;
             };
-            if (multiplier < 0) return -1;
-            try {
-                total = Math.addExact(total, Math.multiplyExact(value, multiplier));
-            } catch (ArithmeticException e) {
-                return -1; // overflow
-            }
+            if (total > MAX_SECONDS) return -1;
+            end = part.end();
         }
-        if (consumed != s.length() || consumed == 0) return -1;
-        return total;
-    }
-
-    private static long parseSeconds(String digits) {
-        try {
-            return Long.parseLong(digits);
-        } catch (NumberFormatException e) {
-            return -1;
-        }
+        return end > 0 && end == text.length() ? total : -1;
     }
 }

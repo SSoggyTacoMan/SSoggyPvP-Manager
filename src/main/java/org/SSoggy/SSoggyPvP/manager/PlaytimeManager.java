@@ -1,50 +1,69 @@
 package org.SSoggy.SSoggyPvP.manager;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.SSoggy.SSoggyPvP.util.PlayerBossBars;
 import org.SSoggy.SSoggyPvP.util.SoundUtil;
+import org.SSoggy.SSoggyPvP.util.TitleUtil;
 
+/** Counts playtime, turns finished cycles into forced-PvP debt and counts that debt down. */
 public class PlaytimeManager {
 
+    private static final String BYPASS_PERMISSION = "pvptoggle.bypass";
+
     private final PvPTogglePlugin plugin;
+    private final PlayerBossBars debtBars = new PlayerBossBars();
+    private final Map<UUID, Session> sessions = new HashMap<>();
     private BukkitTask tickTask;
     private BukkitTask saveTask;
-    private volatile boolean tracking;
 
-    // cached config values (updated on reload)
+    private boolean enabled;
+    private Set<String> disabledWorlds;
     private long cycleSeconds;
-    private long forcedDebtSeconds;
-    private long maxDebtSeconds;          // 0 = unlimited
+    private long debtPerCycle;
+    private long maxDebtSeconds; // 0 = unlimited
+    private long graceSeconds;
+    private long minPlayers;
     private boolean soloAccumulate;
     private boolean soloForced;
+    private boolean accumulateWhileForced;
+    private long afkSeconds; // 0 = off
+    private long killReduction;
+    private long deathReduction;
     private boolean announceDebt;
     private boolean actionbarCountdown;
-    private long chatReminderInterval;    // seconds, 0 = off
-    private long newPlayerGraceSeconds;   // seconds of playtime before debt can start, 0 = off
+    private long chatReminderInterval; // 0 = off
     private boolean bossbarEnabled;
     private BarColor bossbarColor;
     private BarStyle bossbarStyle;
-    private String bossbarTitle;
 
-    // active debt boss bars, one per player
-    private final Map<UUID, BossBar> debtBars = new ConcurrentHashMap<>();
-    // last chat reminder time (epoch seconds) per player
-    private final Map<UUID, Long> lastChatReminder = new ConcurrentHashMap<>();
+    /** Per-player state that only matters while the player is online. */
+    private static final class Session {
+        private float yaw;
+        private float pitch;
+        private long idleSeconds;
+        private long secondsSinceReminder;
+        private long peakDebt; // what a full boss bar stands for
+    }
 
     public PlaytimeManager(PvPTogglePlugin plugin) {
         this.plugin = plugin;
@@ -52,274 +71,221 @@ public class PlaytimeManager {
     }
 
     public void loadConfigValues() {
-        // Fallback hierarchy for backwards compatibility: minutes-per-cycle -> hours-per-cycle -> 1 hour
-        int minutesPerCycleConfig = plugin.getConfig().getInt("playtime.minutes-per-cycle", -1);
-        if (minutesPerCycleConfig == -1) {
-            int hoursPerCycle = plugin.getConfig().getInt("playtime.hours-per-cycle", 1);
-            if (hoursPerCycle < 1) {
-                plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid value for ''playtime.hours-per-cycle'' ({0}); using 1 instead.", hoursPerCycle);
-                hoursPerCycle = 1;
-            }
-            this.cycleSeconds = (long) hoursPerCycle * 60 * 60;
-        } else if (minutesPerCycleConfig < 1) {
-            plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid value for ''playtime.minutes-per-cycle'' ({0}); using 60 instead.", minutesPerCycleConfig);
-            this.cycleSeconds = 60L * 60;
+        FileConfiguration config = plugin.getConfig();
+        Logger logger = plugin.getLogger();
+
+        enabled = config.getBoolean("playtime.enabled");
+        disabledWorlds = config.getStringList("playtime.disabled-worlds").stream()
+                .map(name -> name.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+
+        // configs from 2.2.x and older only have hours-per-cycle and forced-minutes
+        cycleSeconds = usesLegacyKey(config, "playtime.minutes-per-cycle", "playtime.hours-per-cycle")
+                ? ConfigUtil.getAtLeast(config, "playtime.hours-per-cycle", 1, 1, logger) * 3600
+                : ConfigUtil.getAtLeast(config, "playtime.minutes-per-cycle", 1, 60, logger) * 60;
+        long ratio = config.getLong("playtime.debt-ratio-seconds-per-minute");
+        if (ratio >= 0) {
+            debtPerCycle = cycleSeconds / 60 * ratio;
+        } else if (usesLegacyKey(config, "playtime.forced-seconds", "playtime.forced-minutes")) {
+            debtPerCycle = ConfigUtil.getAtLeast(config, "playtime.forced-minutes", 0, 20, logger) * 60;
         } else {
-            this.cycleSeconds = (long) minutesPerCycleConfig * 60;
+            debtPerCycle = ConfigUtil.getAtLeast(config, "playtime.forced-seconds", 0, 1200, logger);
         }
+        maxDebtSeconds = ConfigUtil.getAtLeast(config, "playtime.max-debt-seconds", 0, 0, logger);
+        graceSeconds = ConfigUtil.getAtLeast(config, "playtime.new-player-grace-minutes", 0, 0, logger) * 60;
 
-        // Debt per cycle. Precedence: debt-ratio-seconds-per-minute -> forced-seconds -> forced-minutes -> 20 minutes
-        int ratioPerMinute = plugin.getConfig().getInt("playtime.debt-ratio-seconds-per-minute", -1);
-        if (ratioPerMinute >= 0) {
-            this.forcedDebtSeconds = Math.max(0L, cycleSeconds / 60L) * ratioPerMinute;
-        } else {
-            int forcedSecondsConfig = plugin.getConfig().getInt("playtime.forced-seconds", -1);
-            if (forcedSecondsConfig == -1) {
-                int forcedMinutes = plugin.getConfig().getInt("playtime.forced-minutes", 20);
-                if (forcedMinutes < 0) {
-                    plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid value for ''playtime.forced-minutes'' ({0}); using 20 instead.", forcedMinutes);
-                    forcedMinutes = 20;
-                }
-                this.forcedDebtSeconds = (long) forcedMinutes * 60;
-            } else if (forcedSecondsConfig < 0) {
-                plugin.getLogger().log(Level.WARNING, "[PvPToggle] Invalid value for ''playtime.forced-seconds'' ({0}); using 1200 instead.", forcedSecondsConfig);
-                this.forcedDebtSeconds = 1200L;
-            } else {
-                this.forcedDebtSeconds = forcedSecondsConfig;
-            }
-        }
+        minPlayers = ConfigUtil.getAtLeast(config, "playtime.min-players", 1, 2, logger);
+        soloAccumulate = config.getBoolean("playtime.solo-accumulate");
+        soloForced = config.getBoolean("playtime.solo-forced");
+        accumulateWhileForced = config.getBoolean("playtime.accumulate-while-forced");
+        afkSeconds = ConfigUtil.getAtLeast(config, "playtime.afk-minutes", 0, 0, logger) * 60;
+        killReduction = ConfigUtil.getAtLeast(config, "playtime.kill-reduces-debt-seconds", 0, 0, logger);
+        deathReduction = ConfigUtil.getAtLeast(config, "playtime.death-reduces-debt-seconds", 0, 0, logger);
 
-        long maxDebt = plugin.getConfig().getLong("playtime.max-debt-seconds", 0);
-        this.maxDebtSeconds = Math.max(0, maxDebt);
-
-        this.soloAccumulate = plugin.getConfig().getBoolean("playtime.solo-accumulate", true);
-        this.soloForced = plugin.getConfig().getBoolean("playtime.solo-forced", false);
-        this.announceDebt = plugin.getConfig().getBoolean("playtime.announce-debt", true);
-        this.actionbarCountdown = plugin.getConfig().getBoolean("playtime.actionbar-countdown", true);
-        this.chatReminderInterval = Math.max(0, plugin.getConfig().getLong("playtime.chat-reminder-interval", 0));
-        this.newPlayerGraceSeconds = Math.max(0, plugin.getConfig().getInt("playtime.new-player-grace-minutes", 0)) * 60L;
-
-        this.bossbarEnabled = plugin.getConfig().getBoolean("playtime.bossbar.enabled", true);
-        this.bossbarColor = parseEnum(BarColor.class, plugin.getConfig().getString("playtime.bossbar.color"), BarColor.RED);
-        this.bossbarStyle = parseEnum(BarStyle.class, plugin.getConfig().getString("playtime.bossbar.style"), BarStyle.SOLID);
-        // Bukkit does not translate & codes in boss bar titles - colorize once at load
-        this.bossbarTitle = org.bukkit.ChatColor.translateAlternateColorCodes('&',
-                ConfigUtil.getMessage(plugin.getConfig(),
-                        "playtime.bossbar.title", "&c&l⚔ Forced PvP &7— &f%time% &7remaining"));
+        announceDebt = config.getBoolean("playtime.announce-debt");
+        actionbarCountdown = config.getBoolean("playtime.actionbar-countdown");
+        chatReminderInterval = ConfigUtil.getAtLeast(config, "playtime.chat-reminder-interval", 0, 0, logger);
+        bossbarEnabled = config.getBoolean("playtime.bossbar.enabled");
+        bossbarColor = ConfigUtil.getEnum(config, "playtime.bossbar.color", BarColor.class, BarColor.RED, logger);
+        bossbarStyle = ConfigUtil.getEnum(config, "playtime.bossbar.style", BarStyle.class, BarStyle.SOLID, logger);
     }
 
-    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
-        if (value == null || value.isBlank()) return fallback;
-        try {
-            return Enum.valueOf(type, value.trim().toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return fallback;
-        }
+    /** True when the server's own config.yml sets only the old key. */
+    private static boolean usesLegacyKey(FileConfiguration config, String key, String legacyKey) {
+        return !config.contains(key, true) && config.contains(legacyKey, true);
     }
 
-    public void startTracking() {
-        // 1 second tick
-        tickTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                updatePlayerTimesAndDebt();
-            }
-        }.runTaskTimer(plugin, 20L, 20L);
-
-        // auto-save (async to avoid blocking)
-        long saveIntervalTicks = plugin.getConfig().getInt("save-interval", 5) * 60L * 20L;
-        saveTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                saveDataAsync();
-            }
-        }.runTaskTimer(plugin, saveIntervalTicks, saveIntervalTicks);
-
-        tracking = true;
+    public void start() {
+        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        long saveTicks = ConfigUtil.getAtLeast(plugin.getConfig(), "save-interval", 1, 5, plugin.getLogger()) * 60 * 20;
+        saveTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
+            plugin.getPvPManager().saveData();
+            plugin.getZoneManager().saveZones();
+        }, saveTicks, saveTicks);
     }
 
-    /** Cancels and restarts the scheduled tasks, e.g. after a config reload changed save-interval. */
-    public void restartTasks() {
-        if (!tracking) return;
-        stopTasks();
-        startTracking();
-    }
-
-    private void stopTasks() {
+    public void stop() {
         if (tickTask != null) tickTask.cancel();
         if (saveTask != null) saveTask.cancel();
         tickTask = null;
         saveTask = null;
+        debtBars.clear();
     }
 
-    private void saveDataAsync() {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            plugin.getPvPManager().saveData();
-            plugin.getZoneManager().saveZones();
-        });
-    }
-
-    public void stopTracking() {
-        stopTasks();
-        tracking = false;
-        clearAllDebtBars();
-    }
-
-    /** Removes per-player runtime state (boss bar, reminder timestamps) when a player quits. */
     public void handleQuit(UUID playerId) {
-        BossBar bar = debtBars.remove(playerId);
-        if (bar != null) bar.removeAll();
-        lastChatReminder.remove(playerId);
+        debtBars.hide(playerId);
+        sessions.remove(playerId);
     }
 
-    void updatePlayerTimesAndDebt() {
-        // fetch the online player collection once per tick instead of twice
-        java.util.Collection<? extends Player> onlinePlayers = Bukkit.getOnlinePlayers();
-        int onlinePlayerCount = onlinePlayers.size();
+    /** False for players with the bypass permission, in disabled worlds, or when the system is off. */
+    public boolean appliesTo(Player player) {
+        return countsIn(player) && !player.hasPermission(BYPASS_PERMISSION);
+    }
 
-        for (Player player : onlinePlayers) {
-            PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
+    private boolean countsIn(Player player) {
+        return enabled && !disabledWorlds.contains(player.getWorld().getName().toLowerCase(Locale.ROOT));
+    }
 
-            if (soloAccumulate || onlinePlayerCount >= 2) {
-                data.setTotalPlaytimeSeconds(data.getTotalPlaytimeSeconds() + 1);
-            }
+    void tick() {
+        Collection<? extends Player> online = Bukkit.getOnlinePlayers();
+        boolean alone = online.size() < minPlayers;
+        for (Player player : online) {
+            tick(player, alone);
+        }
+        plugin.getPvPManager().removeExpiredCombatTags();
+    }
 
-            checkAndApplyCycleMilestones(player, data);
-            decrementPlayerDebt(player, data, onlinePlayerCount);
+    private void tick(Player player, boolean alone) {
+        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
+        Session session = sessions.computeIfAbsent(player.getUniqueId(), id -> new Session());
+        boolean afk = updateAfk(player, session);
+
+        if (countsIn(player) && !afk && (soloAccumulate || !alone)
+                && (accumulateWhileForced || !isIndebted(player, data))) {
+            addPlaytime(player, data);
+        }
+        if (isIndebted(player, data)) {
+            countDown(player, data, session, afk || (alone && !soloForced));
+        } else {
+            debtBars.hide(player.getUniqueId());
+            session.peakDebt = 0;
+            session.secondsSinceReminder = 0;
         }
     }
 
-    private void checkAndApplyCycleMilestones(Player player, PlayerData data) {
-        if (cycleSeconds <= 0) return;
-        int currentCycles = (int) (data.getTotalPlaytimeSeconds() / cycleSeconds);
-        if (currentCycles <= data.getProcessedCycles()) return;
+    private boolean isIndebted(Player player, PlayerData data) {
+        return data.getPvpDebtSeconds() > 0 && appliesTo(player);
+    }
 
-        int newCycles = currentCycles - data.getProcessedCycles();
-        data.setProcessedCycles(currentCycles);
+    /** A player counts as AFK once the camera has not turned for the configured time. */
+    private boolean updateAfk(Player player, Session session) {
+        if (afkSeconds == 0) return false;
+        Location location = player.getLocation();
+        if (location.getYaw() == session.yaw && location.getPitch() == session.pitch) {
+            session.idleSeconds++;
+        } else {
+            session.yaw = location.getYaw();
+            session.pitch = location.getPitch();
+            session.idleSeconds = 0;
+        }
+        return session.idleSeconds >= afkSeconds;
+    }
 
-        // new-player grace period: cycles pass without debt until the player
-        // has accumulated enough playtime
-        if (newPlayerGraceSeconds > 0 && data.getTotalPlaytimeSeconds() < newPlayerGraceSeconds) return;
+    private void addPlaytime(Player player, PlayerData data) {
+        long progress = cycleProgress(data) + 1;
+        data.setTotalPlaytimeSeconds(data.getTotalPlaytimeSeconds() + 1);
+        if (progress < cycleSeconds) {
+            data.setCycleProgressSeconds(progress);
+            return;
+        }
+        data.setCycleProgressSeconds(0);
+        data.setProcessedCycles(data.getProcessedCycles() + 1);
+        if (data.getTotalPlaytimeSeconds() >= graceSeconds && appliesTo(player)) addCycleDebt(player, data);
+    }
 
-        if (player.hasPermission("pvptoggle.bypass")) return;
+    /** Data written before 2.3.0 has no stored progress; back then a cycle ended at every multiple. */
+    private long cycleProgress(PlayerData data) {
+        long progress = data.getCycleProgressSeconds();
+        return progress == PlayerData.PROGRESS_UNKNOWN ? data.getTotalPlaytimeSeconds() % cycleSeconds : progress;
+    }
 
+    private void addCycleDebt(Player player, PlayerData data) {
         long oldDebt = data.getPvpDebtSeconds();
-        long newDebt = oldDebt + (long) newCycles * forcedDebtSeconds;
-        if (maxDebtSeconds > 0) newDebt = Math.min(newDebt, maxDebtSeconds);
-        boolean increased = newDebt > oldDebt;
-        boolean alreadyInDebt = oldDebt > 0;
+        long newDebt = oldDebt + debtPerCycle;
+        // the cap limits what cycles add; it never shrinks debt an admin set by hand
+        if (maxDebtSeconds > 0) newDebt = Math.max(oldDebt, Math.min(newDebt, maxDebtSeconds));
+        if (newDebt == oldDebt) return;
         data.setPvpDebtSeconds(newDebt);
 
-        // only announce when debt actually grew (not for zero-ratio cycles or when capped)
-        if (announceDebt && increased) {
-            String key = alreadyInDebt ? "messages.debt-extended" : "messages.debt-started";
-            String def = alreadyInDebt
-                    ? "&c&l⚔ Forced PvP extended! &7Duration: &f%time%"
-                    : "&c&l⚔ Forced PvP activated! &7Duration: &f%time%";
-            MessageUtil.send(player, withTime(key, def, data.getPvpDebtSeconds()));
-            SoundUtil.playConfigured(player, plugin.getConfig(), "debt-start");
-            org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "debt-start",
-                    "&c&l⚔ FORCED PvP ACTIVATED", "&f%time% &7of forced PvP",
-                    "%time%", MessageUtil.formatTime(data.getPvpDebtSeconds()));
-        }
+        if (!announceDebt) return;
+        String time = MessageUtil.formatTime(newDebt);
+        MessageUtil.send(player, message(oldDebt > 0 ? "messages.debt-extended" : "messages.debt-started", time));
+        SoundUtil.playConfigured(player, plugin.getConfig(), "debt-start");
+        TitleUtil.send(player, plugin.getConfig(), "debt-start", "%time%", time);
     }
 
-    private void decrementPlayerDebt(Player player, PlayerData data, int onlinePlayerCount) {
-        if (data.getPvpDebtSeconds() <= 0 || player.hasPermission("pvptoggle.bypass")) {
-            updateDebtBar(player, data);
-            return;
-        }
-
-        boolean isDecreasing = soloForced || onlinePlayerCount >= 2;
-
-        if (isDecreasing) {
+    private void countDown(Player player, PlayerData data, Session session, boolean paused) {
+        if (!paused) {
             data.setPvpDebtSeconds(data.getPvpDebtSeconds() - 1);
-        }
-
-        if (data.getPvpDebtSeconds() <= 0) {
-            data.setPvpDebtSeconds(0);
-            MessageUtil.send(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-ended",
-                    "&a&l⚔ Your forced PvP period has ended!"));
-            MessageUtil.sendActionBar(player, ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-ended-actionbar",
-                    "&a✓ Forced PvP ended"));
-            SoundUtil.playConfigured(player, plugin.getConfig(), "debt-end");
-            org.SSoggy.SSoggyPvP.util.TitleUtil.send(player, plugin.getConfig(), "debt-end",
-                    "&a&l✓ FORCED PvP ENDED", "&7You can toggle PvP freely again");
-            lastChatReminder.remove(player.getUniqueId());
-        } else {
-            if (actionbarCountdown) {
-                String status = isDecreasing
-                        ? ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-actionbar",
-                                "&c⚔ Forced PvP &7| &f%time% &7remaining")
-                        : ConfigUtil.getMessage(plugin.getConfig(), "messages.debt-actionbar-paused",
-                                "&e⚔ Forced PvP &7(paused — solo) | &f%time% &7remaining");
-                MessageUtil.sendActionBar(player, status.replace("%time%", MessageUtil.formatTime(data.getPvpDebtSeconds())));
+            if (data.getPvpDebtSeconds() == 0) {
+                endDebt(player);
+                return;
             }
-            maybeSendChatReminder(player, data);
         }
-
-        updateDebtBar(player, data);
-    }
-
-    private void maybeSendChatReminder(Player player, PlayerData data) {
-        if (chatReminderInterval <= 0) return;
-        long nowSec = System.currentTimeMillis() / 1000;
-        long last = lastChatReminder.getOrDefault(player.getUniqueId(), 0L);
-        if (nowSec - last >= chatReminderInterval) {
-            lastChatReminder.put(player.getUniqueId(), nowSec);
-            MessageUtil.send(player, withTime("messages.debt-reminder",
-                    "&c⚔ Forced PvP remaining: &f%time%", data.getPvpDebtSeconds()));
-        }
-    }
-
-    private void updateDebtBar(Player player, PlayerData data) {
-        UUID id = player.getUniqueId();
         long debt = data.getPvpDebtSeconds();
-
-        // remove the bar when disabled (e.g. after a reload), debt is gone, or bypassed
-        if (!bossbarEnabled || debt <= 0 || player.hasPermission("pvptoggle.bypass")) {
-            BossBar old = debtBars.remove(id);
-            if (old != null) old.removeAll();
-            return;
+        String time = MessageUtil.formatTime(debt);
+        if (actionbarCountdown) {
+            MessageUtil.sendActionBar(player,
+                    message(paused ? "messages.debt-actionbar-paused" : "messages.debt-actionbar", time));
         }
-
-        BossBar bar = debtBars.computeIfAbsent(id, k -> {
-            BossBar created = Bukkit.createBossBar("", bossbarColor, bossbarStyle);
-            created.addPlayer(player);
-            return created;
-        });
-        // re-apply appearance so config reloads affect existing bars too
-        bar.setColor(bossbarColor);
-        bar.setStyle(bossbarStyle);
-        bar.setTitle(bossbarTitle.replace("%time%", MessageUtil.formatTime(debt)));
-        // full bar at the per-cycle debt amount (or current debt when extended beyond it)
-        double full = Math.max(forcedDebtSeconds, debt);
-        bar.setProgress(full <= 0 ? 0 : Math.max(0, Math.min(1, debt / full)));
-    }
-
-    private void clearAllDebtBars() {
-        for (BossBar bar : debtBars.values()) {
-            bar.removeAll();
+        if (chatReminderInterval > 0 && ++session.secondsSinceReminder >= chatReminderInterval) {
+            session.secondsSinceReminder = 0;
+            MessageUtil.send(player, message("messages.debt-reminder", time));
         }
-        debtBars.clear();
-        lastChatReminder.clear();
+        if (bossbarEnabled) {
+            session.peakDebt = Math.max(session.peakDebt, Math.max(debt, debtPerCycle));
+            debtBars.show(player, MessageUtil.colorize(message("playtime.bossbar.title", time)),
+                    bossbarColor, bossbarStyle, (double) debt / session.peakDebt);
+        } else {
+            debtBars.hide(player.getUniqueId());
+        }
     }
 
-    private String withTime(String key, String def, long seconds) {
-        return ConfigUtil.getMessage(plugin.getConfig(), key, def)
-                .replace("%time%", MessageUtil.formatTime(seconds));
+    private void endDebt(Player player) {
+        debtBars.hide(player.getUniqueId());
+        MessageUtil.send(player, message("messages.debt-ended", ""));
+        MessageUtil.sendActionBar(player, message("messages.debt-ended-actionbar", ""));
+        SoundUtil.playConfigured(player, plugin.getConfig(), "debt-end");
+        TitleUtil.send(player, plugin.getConfig(), "debt-end");
     }
 
-    // exposed for tests / status display
-    public long getCycleSeconds() {
-        return cycleSeconds;
+    /** Applies the configured debt reductions after one player killed another. */
+    public void handlePvPKill(Player killer, Player victim) {
+        reduceDebt(killer, killReduction);
+        reduceDebt(victim, deathReduction);
     }
 
-    public long getForcedDebtSeconds() {
-        return forcedDebtSeconds;
+    private void reduceDebt(Player player, long seconds) {
+        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
+        if (seconds == 0 || !isIndebted(player, data)) return;
+        data.setPvpDebtSeconds(data.getPvpDebtSeconds() - seconds);
+        if (data.getPvpDebtSeconds() == 0) {
+            endDebt(player);
+        } else {
+            MessageUtil.send(player, message("messages.debt-reduced", MessageUtil.formatTime(data.getPvpDebtSeconds())));
+        }
     }
 
-    public long getNewPlayerGraceSeconds() {
-        return newPlayerGraceSeconds;
+    /** Playtime left until the next cycle that adds debt, or -1 when none ever will. */
+    public long getSecondsUntilForcedPvP(Player player) {
+        if (debtPerCycle == 0 || !appliesTo(player)) return -1;
+        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
+        long remaining = Math.max(1, cycleSeconds - cycleProgress(data));
+        long graceLeft = graceSeconds - data.getTotalPlaytimeSeconds() - remaining;
+        if (graceLeft > 0) remaining += (graceLeft + cycleSeconds - 1) / cycleSeconds * cycleSeconds;
+        return remaining;
+    }
+
+    private String message(String key, String time) {
+        return ConfigUtil.getMessage(plugin.getConfig(), key, "%time%", time);
     }
 }

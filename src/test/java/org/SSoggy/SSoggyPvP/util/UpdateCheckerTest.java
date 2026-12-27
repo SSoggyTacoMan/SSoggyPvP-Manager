@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.util.logging.Logger;
 
@@ -142,31 +141,22 @@ public class UpdateCheckerTest {
     }
 
     @Test
-    public void testExtractTag() throws Exception {
-        UpdateChecker checker = new UpdateChecker(mock(PvPTogglePlugin.class));
-        Method extractTag = UpdateChecker.class.getDeclaredMethod("extractTag", String.class);
-        extractTag.setAccessible(true);
-
-        String json = "{\"url\":\"foo\",\"tag_name\":\"v1.2.3\",\"name\":\"Release\"}";
-        String result = (String) extractTag.invoke(checker, json);
-        assertEquals("v1.2.3", result);
-
-        json = "{\"url\":\"foo\"}";
-        result = (String) extractTag.invoke(checker, json);
-        assertNull(result);
+    public void testExtractVersion() {
+        assertEquals("1.2.3", UpdateChecker.extractVersion("{\"url\":\"foo\",\"tag_name\": \"v1.2.3\"}"));
+        // the 2.2.0 release was tagged like this
+        assertEquals("2.2.0", UpdateChecker.extractVersion("{\"tag_name\":\"v.2.2.0\"}"));
+        assertNull(UpdateChecker.extractVersion("{\"tag_name\":\"latest\"}"));
+        assertNull(UpdateChecker.extractVersion("{\"url\":\"foo\"}"));
     }
 
     @Test
-    public void testIsNewer() throws Exception {
-        UpdateChecker checker = new UpdateChecker(mock(PvPTogglePlugin.class));
-        Method isNewer = UpdateChecker.class.getDeclaredMethod("isNewer", String.class, String.class);
-        isNewer.setAccessible(true);
-
-        assertTrue((Boolean) isNewer.invoke(checker, "1.2.0", "1.1.0"));
-        assertTrue((Boolean) isNewer.invoke(checker, "1.2", "1.1.0"));
-        assertFalse((Boolean) isNewer.invoke(checker, "1.1.0", "1.2.0"));
-        assertFalse((Boolean) isNewer.invoke(checker, "1.1.0", "1.1.0"));
-        assertFalse((Boolean) isNewer.invoke(checker, "1.0.0", "1.0.1"));
-        assertTrue((Boolean) isNewer.invoke(checker, "1.0.1", "1.0.0"));
+    public void testIsNewer() {
+        assertTrue(UpdateChecker.isNewer("1.2.0", "1.1.0"));
+        assertTrue(UpdateChecker.isNewer("1.2", "1.1.0"));
+        assertTrue(UpdateChecker.isNewer("1.10.0", "1.9.9"));
+        assertFalse(UpdateChecker.isNewer("1.1.0", "1.2.0"));
+        assertFalse(UpdateChecker.isNewer("1.1", "1.1.0"));
+        assertFalse(UpdateChecker.isNewer("2.3.0-beta.1", "2.3.0"));
+        assertTrue(UpdateChecker.isNewer("2.4.0-beta", "2.3.0"));
     }
 }

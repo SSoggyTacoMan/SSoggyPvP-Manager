@@ -1,20 +1,20 @@
 package org.SSoggy.SSoggyPvP.gui;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import org.SSoggy.SSoggyPvP.PvPTogglePlugin;
-import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.SSoggy.SSoggyPvP.model.PvPZone;
 import org.SSoggy.SSoggyPvP.util.ConfigUtil;
 import org.SSoggy.SSoggyPvP.util.MessageUtil;
+import org.SSoggy.SSoggyPvP.util.StatusLines;
 
 public final class PvPMenu {
 
@@ -30,102 +30,44 @@ public final class PvPMenu {
         return inventory != null && inventory.getHolder() instanceof PvPMenuHolder;
     }
 
-    /** Opens a fresh menu for the player. */
     public static void open(PvPTogglePlugin plugin, Player player) {
-        PvPMenuHolder holder = new PvPMenuHolder(player.getUniqueId());
-        String title = ConfigUtil.getMessage(plugin.getConfig(), "gui.title", "&6&l⚔ SSoggyPvP");
-        Inventory inv = Bukkit.createInventory(holder, SIZE, MessageUtil.colorize(title));
-        holder.setInventory(inv);
-        fill(plugin, player, inv);
-        player.openInventory(inv);
+        PvPMenuHolder holder = new PvPMenuHolder();
+        Inventory inventory = Bukkit.createInventory(holder, SIZE, text(plugin.getConfig(), "gui.title"));
+        holder.setInventory(inventory);
+        fill(plugin, player, inventory);
+        player.openInventory(inventory);
     }
 
-    /** Rebuilds the menu contents in place (used on open and by the refresh task). */
-    public static void fill(PvPTogglePlugin plugin, Player player, Inventory inv) {
-        inv.clear();
-
-        PlayerData data = plugin.getPvPManager().getPlayerData(player.getUniqueId());
-        boolean effective = plugin.getPvPManager().isEffectivePvPEnabled(player);
-        boolean forced = plugin.getPvPManager().isForcedPvP(player);
+    /** Writes the menu contents in place, both when opening and on every refresh. */
+    public static void fill(PvPTogglePlugin plugin, Player player, Inventory inventory) {
+        FileConfiguration config = plugin.getConfig();
+        boolean on = plugin.getPvPManager().getPlayerData(player.getUniqueId()).isPvpEnabled();
+        String hint = plugin.getPvPManager().isForcedPvP(player)
+                ? text(config, "gui.forced-lore", "%reason%", StatusLines.reason(plugin, player))
+                : text(config, "gui.click-to-toggle");
         PvPZone zone = plugin.getZoneManager().getZoneAt(player.getLocation());
 
-        // toggle button
-        boolean on = data.isPvpEnabled();
-        ItemStack toggle = new ItemStack(on ? Material.LIME_DYE : Material.RED_DYE);
-        ItemMeta toggleMeta = toggle.getItemMeta();
-        if (toggleMeta != null) {
-            toggleMeta.setDisplayName(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                    on ? "gui.toggle-on" : "gui.toggle-off", on ? "&a&lPvP: ON" : "&c&lPvP: OFF")));
-            List<String> lore = new ArrayList<>();
-            if (forced) {
-                String reason = zone != null ? "zone" : "playtime debt";
-                lore.add(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                        "gui.forced-lore", "&c&lFORCED: %reason%").replace("%reason%", reason)));
-            } else {
-                lore.add(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                        "gui.click-to-toggle", "&7Click to toggle PvP")));
-            }
-            toggleMeta.setLore(lore);
-            toggle.setItemMeta(toggleMeta);
-        }
-        inv.setItem(SLOT_TOGGLE, toggle);
+        inventory.setItem(SLOT_TOGGLE, item(on ? Material.LIME_DYE : Material.RED_DYE,
+                text(config, on ? "gui.toggle-on" : "gui.toggle-off"), List.of(hint)));
+        inventory.setItem(SLOT_INFO, item(Material.PAPER,
+                text(config, "gui.info-name"), StatusLines.build(plugin, player)));
+        inventory.setItem(SLOT_ZONE, zone == null
+                ? item(Material.COMPASS, text(config, "gui.not-in-zone-name"), List.of())
+                : item(Material.COMPASS, text(config, "gui.in-zone-name"),
+                        List.of(text(config, "gui.in-zone-lore", "%zone%", zone.getName()))));
+        inventory.setItem(SLOT_CLOSE, item(Material.BARRIER, text(config, "gui.close-name"), List.of()));
+    }
 
-        // status info
-        ItemStack info = new ItemStack(Material.PAPER);
-        ItemMeta infoMeta = info.getItemMeta();
-        if (infoMeta != null) {
-            infoMeta.setDisplayName(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                    "gui.info-name", "&e&lYour Status")));
-            List<String> lore = new ArrayList<>();
-            lore.add("&7PvP: " + (effective ? "&a&lON" : "&c&lOFF"));
-            lore.add("&7Manual toggle: " + (on ? "&aOn" : "&cOff"));
-            if (forced) {
-                lore.add("&7Forced: &c&lYes" + (zone != null ? " &7(zone)" : " &7(playtime debt)"));
-                if (data.getPvpDebtSeconds() > 0) {
-                    lore.add("&7Debt: &f" + MessageUtil.formatTime(data.getPvpDebtSeconds()));
-                }
-            } else {
-                lore.add("&7Forced: &aNo");
-                long cycle = plugin.getPlaytimeManager().getCycleSeconds();
-                if (cycle > 0 && !player.hasPermission("pvptoggle.bypass")) {
-                    long remaining = cycle - (data.getTotalPlaytimeSeconds() % cycle);
-                    lore.add("&7Next forced PvP: &f" + MessageUtil.formatTime(remaining));
-                }
-            }
-            if (plugin.getPvPManager().isInCombat(player)) {
-                lore.add("&7In combat: &c" + MessageUtil.formatTime(
-                        plugin.getPvPManager().getCombatRemainingSeconds(player)));
-            }
-            lore.add("&7Playtime: &f" + MessageUtil.formatTime(data.getTotalPlaytimeSeconds()));
-            infoMeta.setLore(lore.stream().map(MessageUtil::colorize).toList());
-            info.setItemMeta(infoMeta);
-        }
-        inv.setItem(SLOT_INFO, info);
+    private static String text(FileConfiguration config, String key, String... placeholders) {
+        return MessageUtil.colorize(ConfigUtil.getMessage(config, key, placeholders));
+    }
 
-        // zone indicator
-        ItemStack zoneItem = new ItemStack(Material.COMPASS);
-        ItemMeta zoneMeta = zoneItem.getItemMeta();
-        if (zoneMeta != null) {
-            if (zone != null) {
-                zoneMeta.setDisplayName(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                        "gui.in-zone-name", "&e&lForced PvP Zone")));
-                zoneMeta.setLore(List.of(MessageUtil.colorize("&7You are inside &f" + zone.getName())));
-            } else {
-                zoneMeta.setDisplayName(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                        "gui.not-in-zone-name", "&7Not in a forced zone")));
-            }
-            zoneItem.setItemMeta(zoneMeta);
-        }
-        inv.setItem(SLOT_ZONE, zoneItem);
-
-        // close button
-        ItemStack close = new ItemStack(Material.BARRIER);
-        ItemMeta closeMeta = close.getItemMeta();
-        if (closeMeta != null) {
-            closeMeta.setDisplayName(MessageUtil.colorize(ConfigUtil.getMessage(plugin.getConfig(),
-                    "gui.close-name", "&c&lClose")));
-            close.setItemMeta(closeMeta);
-        }
-        inv.setItem(SLOT_CLOSE, close);
+    private static ItemStack item(Material material, String name, List<String> lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        return item;
     }
 }
