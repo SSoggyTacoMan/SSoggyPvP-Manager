@@ -16,10 +16,15 @@ import org.SSoggy.SSoggyPvP.util.Text;
 public final class CombatManager {
 
     private static final long NOTICE_INTERVAL_MILLIS = 1000;
+    private static final long MAX_TAG_SECONDS = 86_400L * 365;
+
+    /** The credited opponent of a combat tag; survives if they disconnect before the victim dies. */
+    public record Killer(UUID id, String name) {}
 
     private static final class Tag {
         private long until;
-        private PvPPlayer opponent;
+        private UUID opponentId;
+        private String opponentName;
     }
 
     private final PvPCore core;
@@ -36,7 +41,7 @@ public final class CombatManager {
     }
 
     public void loadConfig() {
-        tagMillis = core.config().getAtLeast("combat-tag.seconds", 0, 10) * 1000;
+        tagMillis = core.config().getBetween("combat-tag.seconds", 0, MAX_TAG_SECONDS, 10) * 1000;
         killOnLogout = core.config().getBoolean("combat-tag.kill-on-logout");
         blockedCommands = core.config().getStringList("combat-tag.blocked-commands").stream()
                 .map(CombatManager::commandName).toList();
@@ -54,10 +59,13 @@ public final class CombatManager {
      */
     public boolean blocksAttack(PvPPlayer attacker, PvPPlayer victim) {
         if (attacker == null || attacker.id().equals(victim.id())) return false;
-        core.rules().endProtection(attacker);
-        PvPState attackerState = core.rules().stateOf(attacker);
+        // check both sides before removing respawn protection so a blocked swing never strips it
+        PvPState attackerState = core.rules().stateIgnoringProtection(attacker);
         PvPState victimState = core.rules().stateOf(victim);
-        if (attackerState.on() && victimState.on()) return false;
+        if (attackerState.on() && victimState.on()) {
+            core.rules().endProtection(attacker);
+            return false;
+        }
 
         long now = clock.getAsLong();
         Long last = lastNotice.get(attacker.id());
@@ -96,7 +104,8 @@ public final class CombatManager {
             core.message(player, "combat-start");
         }
         tag.until = clock.getAsLong() + tagMillis;
-        tag.opponent = opponent;
+        tag.opponentId = opponent.id();
+        tag.opponentName = opponent.name();
     }
 
     public boolean isInCombat(PvPPlayer player) {
@@ -135,8 +144,10 @@ public final class CombatManager {
     }
 
     /** The opponent who gets credit when a player in combat dies without a direct killer, or null. */
-    public PvPPlayer takeLoggedOutKiller(PvPPlayer victim) {
-        return isInCombat(victim) ? tags.get(victim.id()).opponent : null;
+    public Killer takeLoggedOutKiller(PvPPlayer victim) {
+        if (!isInCombat(victim)) return null;
+        Tag tag = tags.get(victim.id());
+        return new Killer(tag.opponentId, tag.opponentName);
     }
 
     /** True, after telling the player, when {@code commandLine} may not be used during combat. */

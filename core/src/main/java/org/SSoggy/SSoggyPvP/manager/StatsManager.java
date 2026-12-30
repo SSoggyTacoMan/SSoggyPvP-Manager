@@ -28,7 +28,7 @@ public final class StatsManager {
     }
 
     public void loadConfig() {
-        repeatMillis = core.config().getAtLeast("stats.same-victim-minutes", 0, 0) * 60_000;
+        repeatMillis = core.config().getBetween("stats.same-victim-minutes", 0, 5_256_000L, 0) * 60_000;
         streakEvery = core.config().getAtLeast("kill-feed.streak-every", 0, 0);
     }
 
@@ -36,25 +36,33 @@ public final class StatsManager {
         this.clock = clock;
     }
 
-    private void count(PvPPlayer killer, PvPPlayer victim) {
-        PlayerData winner = core.players().get(killer);
+    private static int satInc(int value) {
+        return value == Integer.MAX_VALUE ? value : value + 1;
+    }
+
+    private void count(UUID killerId, String killerName, PvPPlayer victim) {
+        PlayerData winner = core.players().get(killerId);
         PlayerData loser = core.players().get(victim);
-        winner.setKills(winner.getKills() + 1);
-        winner.setStreak(winner.getStreak() + 1);
-        loser.setDeaths(loser.getDeaths() + 1);
+        winner.setKills(satInc(winner.getKills()));
+        winner.setStreak(satInc(winner.getStreak()));
+        loser.setDeaths(satInc(loser.getDeaths()));
         loser.setStreak(0);
         if (streakEvery > 0 && winner.getStreak() % streakEvery == 0) {
-            core.broadcast("streak", "%player%", killer.name(), "%streak%", String.valueOf(winner.getStreak()));
+            core.broadcast("streak", "%player%", killerName, "%streak%", String.valueOf(winner.getStreak()));
         }
-        core.playtime().onKill(killer, victim);
+        core.playtime().onKill(core.onlineById().get(killerId), victim);
     }
 
     /** Ignores killing the same player again too soon, so two friends cannot farm kills or lose debt. */
-    public void onKill(PvPPlayer killer, PvPPlayer victim) {
+    public void onKill(UUID killerId, String killerName, PvPPlayer victim) {
         long now = clock.getAsLong();
-        Long last = recentKills.put(new Pair(killer.id(), victim.id()), now);
-        if (last == null || now - last >= repeatMillis) count(killer, victim);
+        Long last = recentKills.put(new Pair(killerId, victim.id()), now);
+        if (last == null || now - last >= repeatMillis) count(killerId, killerName, victim);
         core.requestSave();
+    }
+
+    public void onKill(PvPPlayer killer, PvPPlayer victim) {
+        onKill(killer.id(), killer.name(), victim);
     }
 
     public void tick() {

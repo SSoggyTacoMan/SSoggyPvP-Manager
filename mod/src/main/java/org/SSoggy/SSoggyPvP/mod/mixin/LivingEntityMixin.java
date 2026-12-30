@@ -20,4 +20,12 @@ abstract class LivingEntityMixin {
     private void ssoggypvp$blockEffect(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> info) {
         if ((Object) this instanceof ServerPlayer player && PvPMod.blocksEffect(player, effect, source)) info.setReturnValue(false);
     }
+
+    @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At("RETURN"))
+    private void ssoggypvp$afterEffect(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> info) {
+        if (info.getReturnValueZ() && (Object) this instanceof ServerPlayer player) {
+            PvPMod.onEffectApplied(player, effect, source);
+        }
+    }
 }

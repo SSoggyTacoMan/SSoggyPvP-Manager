@@ -38,8 +38,10 @@ public final class PvPCommand {
             case "stats" -> {
                 if (args.length > 1 || source instanceof PvPPlayer) {
                     showStats(source, args.length > 1 ? args[1] : null);
-                    return;
+                } else {
+                    source.send("§cUsage: /pvp stats <player>");
                 }
+                return;
             }
             default -> { }
         }
@@ -77,8 +79,10 @@ public final class PvPCommand {
             core.message(source, "unknown-player", "%player%", name);
             return;
         }
-        PlayerData data = core.players().get(id);
-        source.send(core.config().text("stats.header", "%player%", Players.name(core, id, name)));
+        PlayerData existing = core.players().peek(id);
+        PlayerData data = existing != null ? existing : core.players().defaults();
+        String header = core.config().text("stats.header", "%player%", Players.name(core, id, name));
+        if (!header.isEmpty()) source.send(header);
         core.status().stats(data).stream().filter(line -> !line.isEmpty()).forEach(source::send);
     }
 
@@ -88,11 +92,13 @@ public final class PvPCommand {
             core.message(source, "top-empty");
             return;
         }
-        source.send(core.config().text("stats.top-header"));
+        String header = core.config().text("stats.top-header");
+        if (!header.isEmpty()) source.send(header);
         int place = 1;
         for (PlayerData data : top) {
-            source.send(core.config().text("stats.top-line", "%place%", String.valueOf(place++), "%player%", data.getName(),
-                    "%kills%", String.valueOf(data.getKills()), "%deaths%", String.valueOf(data.getDeaths())));
+            String line = core.config().text("stats.top-line", "%place%", String.valueOf(place++), "%player%", data.getName(),
+                    "%kills%", String.valueOf(data.getKills()), "%deaths%", String.valueOf(data.getDeaths()));
+            if (!line.isEmpty()) source.send(line);
         }
     }
 
@@ -106,6 +112,7 @@ public final class PvPCommand {
     }
 
     public List<String> complete(CommandSource source, String[] args) {
+        if (args.length == 0 || !source.hasPermission(PvPCore.USE_PERMISSION)) return List.of();
         if (args.length == 1) return Text.complete(args[0], SUBCOMMANDS);
         if (args.length == 2 && args[0].equalsIgnoreCase("stats")) {
             return Text.complete(args[1], Players.visibleNames(core, source));

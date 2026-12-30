@@ -42,7 +42,7 @@ public final class AdminLog {
 
     /** The newest entries, oldest first. */
     public List<String> last(int count) {
-        if (!file.exists()) return List.of();
+        if (count <= 0 || !file.exists()) return List.of();
         try {
             List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
             return lines.subList(Math.max(0, lines.size() - count), lines.size());

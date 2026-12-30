@@ -85,7 +85,8 @@ public final class CommandTypes {
             Class<?> context = Class.forName(COMMANDS + "suggestions.SuggestionContext");
             if (!context.isInstance(source)) return null;
             Method entity = context.getMethod("entity");
-            return entity.invoke(source) instanceof ServerPlayer player ? PvPMod.platform().player(player) : null;
+            ModPlatform platform = PvPMod.platform();
+            return platform != null && entity.invoke(source) instanceof ServerPlayer player ? platform.player(player) : null;
         } catch (ReflectiveOperationException e) {
             return null;
         }

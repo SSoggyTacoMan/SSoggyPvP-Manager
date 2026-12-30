@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,6 +27,7 @@ public final class UpdateChecker {
     private String apiUrl = "https://api.github.com/repos/SSoggyTacoMan/SSoggyPvP-Manager/releases/latest";
     private volatile String latestVersion;
     private volatile boolean stopped;
+    private final AtomicBoolean started = new AtomicBoolean();
 
     public UpdateChecker(Platform platform) {
         this.platform = platform;
@@ -45,6 +47,7 @@ public final class UpdateChecker {
      * server has no internet access, and must not hold up saving or the server's shutdown meanwhile.
      */
     public void start() {
+        if (!started.compareAndSet(false, true)) return;
         Thread thread = new Thread(this::check, "SSoggyPvP update check");
         thread.setDaemon(true);
         thread.start();

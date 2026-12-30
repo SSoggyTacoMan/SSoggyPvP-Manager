@@ -88,6 +88,9 @@ public final class YamlStore {
             }
             return true;
         } catch (IOException e) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) { }
             logger.log(Level.SEVERE, "Could not save " + file.getName(), e);
             return false;
         }

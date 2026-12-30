@@ -13,7 +13,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 
 import org.SSoggy.SSoggyPvP.PvPCore;
 import org.SSoggy.SSoggyPvP.platform.CommandSource;
@@ -47,29 +46,43 @@ final class ModCommands {
                             String typed = builder.getRemaining();
                             SuggestionsBuilder word = builder.createOffset(builder.getStart() + typed.lastIndexOf(' ') + 1);
                             if (PvPMod.core() != null && source != null) {
-                                complete.apply(source, typed.split(" ", -1)).forEach(word::suggest);
+                                PvPMod.guard(() -> complete.apply(source, splitForCompletion(typed)).forEach(word::suggest));
                             }
                             return word.buildFuture();
                         }))
                         .executes(context -> run(context, permission,
-                                StringArgumentType.getString(context, "args").trim().split("\\s+"), run))));
+                                splitArgs(StringArgumentType.getString(context, "args")), run))));
+    }
+
+    private static String[] splitArgs(String raw) {
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+");
+    }
+
+    private static String[] splitForCompletion(String typed) {
+        String normalized = typed.replaceFirst("^\\s+", "").replaceAll("\\s+", " ");
+        return normalized.split(" ", -1);
     }
 
     private static int run(CommandContext<CommandSourceStack> context, String permission, String[] args,
                            BiConsumer<CommandSource, String[]> run) {
-        if (PvPMod.core() == null) return 0;
+        if (PvPMod.core() == null || PvPMod.platform() == null) return 0;
         CommandSource source = source(context.getSource());
+        if (source == null) return 0;
         if (!source.hasPermission(permission)) {
             PvPMod.core().message(source, "no-permission");
             return 0;
         }
-        run.accept(source, args);
+        PvPMod.guard(() -> run.accept(source, args));
         return 1;
     }
 
     static CommandSource source(CommandSourceStack stack) {
         ServerPlayer player = stack.getPlayer();
-        if (player != null) return PvPMod.platform().player(player);
+        if (player != null) {
+            ModPlatform platform = PvPMod.platform();
+            return platform == null ? null : platform.player(player);
+        }
         return new CommandSource() {
             @Override
             public String name() {
@@ -78,7 +91,7 @@ final class ModCommands {
 
             @Override
             public boolean hasPermission(String permission) {
-                return stack.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+                return ModPermissions.byDefault(stack.permissions(), permission);
             }
 
             @Override

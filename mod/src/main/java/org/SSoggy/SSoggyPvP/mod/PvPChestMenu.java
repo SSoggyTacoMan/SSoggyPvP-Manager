@@ -38,7 +38,9 @@ final class PvPChestMenu extends ChestMenu {
 
     @Override
     public void clicked(int slot, int button, ContainerInput input, Player player) {
-        if (slot >= 0 && slot < Menu.SIZE) onClick.accept(slot);
+        if (input == ContainerInput.PICKUP && slot >= 0 && slot < Menu.SIZE) {
+            PvPMod.guard(() -> onClick.accept(slot));
+        }
         // the player's game already moved the item on their screen
         sendAllDataToRemote();
     }

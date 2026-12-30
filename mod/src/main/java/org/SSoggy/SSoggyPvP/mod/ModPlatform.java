@@ -8,8 +8,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -52,7 +56,7 @@ final class ModPlatform implements Platform {
     private final String version;
     private final Path configFolder;
     private final ModPermissions permissions;
-    private final Map<UUID, ModPlayer> players = new HashMap<>();
+    private final Map<UUID, ModPlayer> players = new ConcurrentHashMap<>();
     private final Map<String, Holder<SoundEvent>> soundsByBukkitName = new HashMap<>();
     private PvPCore core;
     private Item wandItem = Items.BLAZE_ROD;
@@ -65,6 +69,7 @@ final class ModPlatform implements Platform {
         this.configFolder = configFolder;
         this.permissions = permissions;
         for (Identifier id : BuiltInRegistries.SOUND_EVENT.keySet()) {
+            if (!id.getNamespace().equals("minecraft")) continue;
             BuiltInRegistries.SOUND_EVENT.get(id).ifPresent(sound -> soundsByBukkitName.put(bukkitName(id), sound));
         }
     }
@@ -102,6 +107,26 @@ final class ModPlatform implements Platform {
         return known != null ? known : new ModPlayer(this, player);
     }
 
+    /** False for fake/NPC ServerPlayers (e.g., Carpet bots, deployer actors). */
+    boolean isRealPlayer(ServerPlayer player) {
+        return players.containsKey(player.getUUID());
+    }
+
+    /** True for online real players and real players who previously joined (and later disconnected). */
+    boolean isKnownPlayer(ServerPlayer player) {
+        return players.containsKey(player.getUUID()) || (core != null && core.players().peek(player.getUUID()) != null);
+    }
+
+    /** Drains queued async saves before shutdown or reopening a singleplayer world. */
+    void flushSaves() {
+        try {
+            SAVER.submit(() -> {}).get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException e) {
+            logger.log(Level.WARNING, "Timed out waiting for pending saves to finish.", e);
+        }
+    }
     /** The game replaces the player object when someone respawns. */
     void updatePlayers() {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -154,7 +179,7 @@ final class ModPlatform implements Platform {
 
     @Override
     public void runAsync(Runnable task) {
-        SAVER.execute(task);
+        SAVER.execute(() -> PvPMod.guard(task));
     }
 
     @Override
@@ -221,6 +246,6 @@ final class ModPlatform implements Platform {
 
     static boolean isWand(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.copyTag().contains(WAND_TAG);
+        return data != null && data.copyTag().getBooleanOr(WAND_TAG, false);
     }
 }

@@ -4,7 +4,7 @@ title: Configuration
 description: The complete config.yml with every default
 ---
 
-The file is `plugins/SSoggyPvP-Manager/config.yml`, or `config/ssoggypvp/config.yml` for the mod. Run `/pvpadmin reload` after changing it. `check-for-updates` is read only when the server starts.
+The file is `plugins/SSoggyPvP-Manager/config.yml`, or `config/ssoggypvp/config.yml` for the mod. Run `/pvpadmin reload` after changing it.
 
 - A setting that is missing from your file uses its default. When a new version adds settings, copy the ones you want from below.
 - Texts use `&` color codes: `&a` green, `&c` red, `&e` yellow, `&7` gray, `&f` white, `&l` bold.

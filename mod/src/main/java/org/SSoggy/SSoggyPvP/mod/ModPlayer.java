@@ -148,7 +148,8 @@ final class ModPlayer implements PvPPlayer {
         shown.setName(Component.literal(title));
         shown.setColor(convert(color));
         shown.setOverlay(convert(style));
-        shown.setProgress(Math.max(0, Math.min(1, progress)));
+        float clamped = Float.isNaN(progress) ? 0f : Math.max(0f, Math.min(1f, progress));
+        shown.setProgress(clamped);
     }
 
     private static BossEvent.BossBarColor convert(BarColor color) {
@@ -202,10 +203,12 @@ final class ModPlayer implements PvPPlayer {
     @Override
     public void hideSidebar() {
         if (sidebarTitle == null) return;
-        player.connection.send(new ClientboundSetObjectivePacket(objective(sidebarTitle), ClientboundSetObjectivePacket.METHOD_REMOVE));
+        Objective own = serverSidebar();
+        if (own == null || !OBJECTIVE.equals(own.getName())) {
+            player.connection.send(new ClientboundSetObjectivePacket(objective(sidebarTitle), ClientboundSetObjectivePacket.METHOD_REMOVE));
+        }
         sidebarTitle = null;
         sidebarLines = List.of();
-        Objective own = serverSidebar();
         if (own != null) player.connection.send(new ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, own));
     }
 

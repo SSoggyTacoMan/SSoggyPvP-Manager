@@ -6,6 +6,7 @@
   "mixins": [
     "CommandBoxMixin",
     "CommandsMixin",
+    "EntityMixin",
     "LivingEntityMixin",
     "MinecraftServerMixin",
     "PlayerListMixin",

@@ -29,6 +29,6 @@ abstract class PlayerListMixin {
     @Inject(method = "respawn", at = @At("RETURN"))
     private void ssoggypvp$onRespawn(ServerPlayer old, boolean keepAllPlayerData, Entity.RemovalReason reason,
                                      CallbackInfoReturnable<ServerPlayer> info) {
-        PvPMod.onRespawn(info.getReturnValue());
+        PvPMod.onRespawn(info.getReturnValue(), keepAllPlayerData);
     }
 }

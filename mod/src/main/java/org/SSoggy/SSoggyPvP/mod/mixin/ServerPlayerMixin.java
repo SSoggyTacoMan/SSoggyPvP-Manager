@@ -16,7 +16,7 @@ abstract class ServerPlayerMixin {
 
     @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
     private void ssoggypvp$blockDamage(ServerLevel level, DamageSource source, float damage, CallbackInfoReturnable<Boolean> info) {
-        if (PvPMod.blocksDamage((ServerPlayer) (Object) this, source)) info.setReturnValue(false);
+        if (PvPMod.blocksDamage((ServerPlayer) (Object) this, level, source)) info.setReturnValue(false);
     }
 
     @Inject(method = "hurtServer", at = @At("RETURN"))
@@ -24,7 +24,10 @@ abstract class ServerPlayerMixin {
         if (info.getReturnValueZ()) PvPMod.onDamaged((ServerPlayer) (Object) this, source);
     }
 
-    @Inject(method = "die", at = @At("HEAD"))
+    // run at getKillCredit so NeoForge/Forge LivingDeathEvent cancellation skips death tracking
+    @Inject(method = "die",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/server/level/ServerPlayer;getKillCredit()Lnet/minecraft/world/entity/LivingEntity;"))
     private void ssoggypvp$onDeath(DamageSource source, CallbackInfo info) {
         PvPMod.onDeath((ServerPlayer) (Object) this, source);
     }

@@ -32,6 +32,8 @@ abstract class ServerPlayerGameModeMixin {
     private void ssoggypvp$leftClick(BlockPos pos, ServerboundPlayerActionPacket.Action action, Direction side, int maxY,
                                      int sequence, CallbackInfo info) {
         if (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                && player.level().isLoaded(pos)
+                && player.isWithinBlockInteractionRange(pos, 1.0)
                 && PvPMod.onBlockClick(player, true, pos.getX(), pos.getY(), pos.getZ())) {
             player.connection.send(new ClientboundBlockUpdatePacket(pos, player.level().getBlockState(pos)));
             info.cancel();

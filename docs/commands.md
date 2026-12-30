@@ -36,7 +36,7 @@ Kills count when a player kills another player. Killing the same player again wi
 | `/pvpadmin player <name> setpvp <on\|off>` | Sets their toggle |
 | `/pvpadmin event <pvp\|truce> [duration]` | Turns PvP on or off for everyone, until you stop it when you give no duration |
 | `/pvpadmin event stop` | Ends the event or truce |
-| `/pvpadmin log [lines]` | Shows the latest changes made with these commands, and who made them |
+| `/pvpadmin log [lines]` | Shows the latest changes made with these commands, and who made them (1-100, default 10) |
 | `/pvpadmin reload` | Reloads `config.yml` and `zones.yml` |
 
 The `player` commands also work for offline players who have joined before. Everything except `wand` and `zone create` works from the console.
