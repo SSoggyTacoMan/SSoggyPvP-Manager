@@ -1,29 +1,149 @@
+:root {
+  --ink: #102949;
+  --lake: #005da8;
+  --sky: #e0f4ff;
+  --gold: #ffda39;
+  --grass: #216529;
+  --line: #c9e0ef;
+}
+
+body {
+  background: #f0f9ff;
+  color: #233d56;
+}
+
+a {
+  color: var(--lake);
+}
+
+a:focus-visible {
+  outline: 3px solid #2444bf;
+  outline-offset: 3px;
+}
+
+#skip-to-content:focus {
+  z-index: 2;
+  padding: 0.5rem;
+  background: white;
+}
+
+.page-header {
+  padding: 0;
+  color: var(--ink);
+  text-align: left;
+  background: linear-gradient(#77ceff, #d6f4ff);
+  border-bottom: 4px solid #589831;
+}
+
+/* Two rows of grass pixels along the skyline. */
+.page-header::after {
+  content: "";
+  display: block;
+  height: 12px;
+  background:
+    repeating-linear-gradient(90deg, #91d635 0 24px, #afe747 24px 36px,
+      #92d535 36px 60px, #7bc730 60px 72px) top / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, #70b632 0 12px, #80c731 12px 48px,
+      #70b632 48px 72px, #91d635 72px 96px);
+}
+
+.docs-header,
 .docs-layout {
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 2rem;
-  max-width: 1200px;
+  max-width: 75rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 2rem 1.25rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.docs-header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.project-home img {
+  display: block;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 3px var(--ink);
+}
+
+.project-name {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.project-tagline {
+  margin: 0.5rem 0 0;
+  max-width: 68ch;
+  font-size: 1rem;
+  opacity: 1;
+}
+
+.project-links {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.project-links .btn {
+  margin: 0;
+  padding: 0.625rem 1rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: white;
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px var(--ink);
+  white-space: nowrap;
+}
+
+.project-links .btn-releases {
+  background: var(--gold);
+}
+
+.project-links .btn:hover {
+  background: var(--sky);
+}
+
+.project-links .btn-releases:hover {
+  background: #ffec89;
+}
+
+.project-links .btn:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.docs-layout {
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+
+.docs-sidebar,
+.docs-layout .main-content {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 3px #dceef8;
 }
 
 .docs-sidebar {
   position: sticky;
   top: 1rem;
   align-self: start;
-  border: 1px solid #e3e9ee;
-  border-radius: 8px;
-  background: #fff;
-  padding: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 0.75rem;
 }
 
 .docs-sidebar-title {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
+  margin: 0.5rem 0.75rem 0.75rem;
+  color: var(--grass);
+  font-size: 0.875rem;
   font-weight: 700;
-  color: #2f3e4e;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.055em;
 }
 
 .docs-sidebar-list {
@@ -32,42 +152,174 @@
   list-style: none;
 }
 
-.docs-sidebar-list li + li {
-  margin-top: 0.3rem;
-}
-
 .docs-sidebar a {
   display: block;
-  border-radius: 6px;
-  padding: 0.4rem 0.55rem;
-  color: #1f4f73;
+  padding: 0.625rem 0.75rem;
+  border-radius: 4px;
+  color: var(--ink);
   text-decoration: none;
 }
 
 .docs-sidebar a:hover {
-  background: #f1f8f8;
-  text-decoration: none;
+  background: #f0f9ff;
 }
 
 .docs-sidebar a.is-active {
-  background: #e8f5f4;
-  color: #155e5a;
+  background: var(--sky);
+  box-shadow: inset 4px 0 #0876cc;
+  color: #064979;
   font-weight: 700;
 }
 
 .docs-layout .main-content {
+  min-width: 0;
   max-width: none;
   margin: 0;
-  padding: 0;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+.main-content img {
+  display: block;
+  border-radius: 4px;
+}
+
+.main-content :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.3;
+  scroll-margin-top: 1rem;
+}
+
+.main-content h2 {
+  color: var(--grass);
+}
+
+.main-content a {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.main-content a:hover {
+  color: var(--ink);
+  text-decoration-color: #db9300;
+  text-decoration-thickness: 2px;
+}
+
+.main-content li::marker {
+  color: var(--lake);
+  font-weight: 700;
+}
+
+.main-content :is(ul, ol) {
+  padding-inline-start: 1.6em;
+}
+
+.main-content li + li {
+  margin-top: 0.3em;
+}
+
+.main-content code {
+  background: #eaf5ff;
+  color: #154e7e;
+}
+
+.main-content pre,
+.main-content pre > code {
+  color: var(--ink);
+  background: #f5faff;
+}
+
+.main-content table th {
+  text-align: left;
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.main-content table :is(th, td) {
+  border-color: var(--line);
+}
+
+.main-content tbody tr:nth-child(even) {
+  background: #f5faff;
+}
+
+.main-content blockquote {
+  background: #fff9db;
+  border-left-color: var(--gold);
+  color: var(--ink);
+  margin-right: 0;
+  padding: 0.75rem 1rem;
+}
+
+.site-footer-credits {
+  color: #506981;
 }
 
 @media (max-width: 900px) {
+  .docs-header,
   .docs-layout {
-    grid-template-columns: 1fr;
     gap: 1rem;
+    padding: 1.25rem 1rem;
+  }
+
+  .docs-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .project-links {
+    grid-column: 2;
+  }
+
+  .docs-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .docs-sidebar {
     position: static;
+    max-height: none;
+  }
+
+  .docs-sidebar-list {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .project-home img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .project-info {
+    display: contents;
+  }
+
+  .project-tagline,
+  .project-links {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .project-links .btn {
+    width: auto;
+    flex: 1;
+    text-align: center;
+    padding-inline: 0.5rem;
+  }
+
+  .docs-sidebar {
+    padding: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .docs-sidebar a {
+    padding: 0.55rem;
+  }
+
+  .docs-layout .main-content {
+    font-size: 1rem;
   }
 }

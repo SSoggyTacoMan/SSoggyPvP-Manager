@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ page.title | default: site.title | default: site.github.repository_name }}</title>
 
-{% seo %}
+    {% seo title=false %}
     <link rel="preconnect" href="https://fonts.gstatic.com">
     <link rel="preload" href="https://fonts.googleapis.com/css?family=Open+Sans:400,700&display=swap" as="style" type="text/css" crossorigin>
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,12 +16,21 @@
     <a id="skip-to-content" href="#content">Skip to the content.</a>
 
     <header class="page-header" role="banner">
-      <h1 class="project-name">{{ page.title | default: site.title | default: site.github.repository_name }}</h1>
-      <h2 class="project-tagline">{{ page.description | default: site.description | default: site.github.project_tagline }}</h2>
-      {% if site.github.is_project_page %}
-        <a href="{{ site.github.repository_url }}" class="btn">View on GitHub</a>
-        <a href="{{ site.github.repository_url }}/releases" class="btn">Releases</a>
-      {% endif %}
+      <div class="docs-header">
+        <a class="project-home" href="{{ '/' | relative_url }}" aria-label="{{ site.title | escape }} home">
+          <img src="{{ '/assets/img/icon.png' | relative_url }}" alt="" width="80" height="80">
+        </a>
+        <div class="project-info">
+          <h1 class="project-name">{{ page.title | default: site.title | default: site.github.repository_name }}</h1>
+          <p class="project-tagline">{{ page.description | default: site.description | default: site.github.project_tagline }}</p>
+        </div>
+        {% if site.github.is_project_page %}
+          <div class="project-links">
+            <a href="{{ site.github.repository_url }}" class="btn">View on GitHub</a>
+            <a href="{{ site.github.repository_url }}/releases" class="btn btn-releases">Releases</a>
+          </div>
+        {% endif %}
+      </div>
     </header>
 
     <div class="docs-layout">
