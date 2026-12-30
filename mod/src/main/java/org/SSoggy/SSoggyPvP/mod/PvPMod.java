@@ -11,12 +11,14 @@ import java.util.logging.SimpleFormatter;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.slf4j.LoggerFactory;
@@ -76,7 +78,7 @@ public final class PvPMod {
     }
 
     /** A mistake in this mod must never take the server down, so it is logged instead. */
-    private static boolean guard(BooleanSupplier action) {
+    static boolean guard(BooleanSupplier action) {
         try {
             return action.getAsBoolean();
         } catch (RuntimeException | LinkageError e) {
@@ -86,7 +88,7 @@ public final class PvPMod {
         }
     }
 
-    private static void guard(Runnable action) {
+    static void guard(Runnable action) {
         guard(() -> {
             action.run();
             return false;
@@ -110,7 +112,9 @@ public final class PvPMod {
 
     public static void onStop(MinecraftServer server) {
         if (core == null || platform.server() != server) return;
+        platform.flushSaves();
         guard(core::stop);
+        platform.flushSaves();
         core = null;
         platform = null;
         if (server.isDedicatedServer()) ErrorReporter.stop();
@@ -138,41 +142,66 @@ public final class PvPMod {
         platform.remove(player);
     }
 
-    public static void onRespawn(ServerPlayer player) {
+    public static void onRespawn(ServerPlayer player, boolean keepAllPlayerData) {
         if (core == null) return;
         guard(() -> {
             platform.updatePlayers();
-            core.onRespawn(platform.player(player));
+            if (!keepAllPlayerData) core.onRespawn(platform.player(player));
         });
     }
 
     /** Returns true when this damage must not happen. */
-    public static boolean blocksDamage(ServerPlayer victim, DamageSource source) {
+    public static boolean blocksDamage(ServerPlayer victim, ServerLevel level, DamageSource source) {
+        if (core == null || victim.isDeadOrDying() || victim.isInvulnerableTo(level, source)) return false;
         ServerPlayer attacker = attackerOf(source);
-        return core != null && attacker != null
+        return attacker != null && platform.isRealPlayer(victim) && platform.isKnownPlayer(attacker)
                 && guard(() -> core.combat().blocksAttack(platform.player(attacker), platform.player(victim)));
     }
 
     public static void onDamaged(ServerPlayer victim, DamageSource source) {
         ServerPlayer attacker = attackerOf(source);
-        if (core != null && attacker != null) {
+        if (core != null && attacker != null && platform.isRealPlayer(victim) && platform.isKnownPlayer(attacker)) {
             guard(() -> core.combat().onHit(platform.player(attacker), platform.player(victim)));
         }
+    }
+
+    /** Returns true when a channeling lightning bolt must not strike or ignite the player. */
+    public static boolean blocksLightning(ServerPlayer victim, LightningBolt bolt) {
+        if (core == null || victim.isDeadOrDying()) return false;
+        ServerPlayer attacker = bolt.getCause();
+        if (attacker == null || !platform.isRealPlayer(victim) || !platform.isKnownPlayer(attacker)) return false;
+        return guard(() -> {
+            if (core.combat().blocksAttack(platform.player(attacker), platform.player(victim))) return true;
+            if (!attacker.getUUID().equals(victim.getUUID())) {
+                core.combat().onHit(platform.player(attacker), platform.player(victim));
+            }
+            return false;
+        });
     }
 
     /** Returns true when a potion effect from {@code source} must not reach the player. */
     public static boolean blocksEffect(ServerPlayer victim, MobEffectInstance effect, Entity source) {
         ServerPlayer attacker = playerBehind(source);
-        return core != null && attacker != null
-                && effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL
-                && guard(() -> core.combat().blocksAttack(platform.player(attacker), platform.player(victim)));
+        if (core == null || attacker == null || victim.isDeadOrDying()
+                || effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL
+                || !platform.isRealPlayer(victim) || !platform.isKnownPlayer(attacker)) {
+            return false;
+        }
+        return guard(() -> {
+            if (core.combat().blocksAttack(platform.player(attacker), platform.player(victim))) return true;
+            if (!attacker.getUUID().equals(victim.getUUID())) {
+                core.combat().onHit(platform.player(attacker), platform.player(victim));
+            }
+            return false;
+        });
     }
 
     public static void onDeath(ServerPlayer victim, DamageSource source) {
-        if (core == null) return;
+        if (core == null || !platform.isRealPlayer(victim)) return;
         guard(() -> {
             ServerPlayer direct = attackerOf(source);
             ServerPlayer killer = direct != null ? direct : victim.getKillCredit() instanceof ServerPlayer credited ? credited : null;
+            if (killer != null && !platform.isKnownPlayer(killer)) killer = null;
             core.onDeath(platform.player(victim), killer == null ? null : platform.player(killer));
         });
     }

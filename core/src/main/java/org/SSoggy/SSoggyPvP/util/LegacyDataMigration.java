@@ -30,10 +30,10 @@ public final class LegacyDataMigration {
                 File old = new File(oldFolder, name);
                 if (old.isFile()) Files.copy(old.toPath(), new File(dataFolder, name).toPath());
             }
-            logger.log(Level.INFO, "Copied settings, zones and player data from plugins/{0}.", OLD_PLUGIN_NAME);
+            logger.log(Level.INFO, "Copied settings, zones and player data from {0}.", oldFolder.getPath());
             return true;
         } catch (IOException e) {
-            logger.log(Level.SEVERE, "Could not copy data from plugins/" + OLD_PLUGIN_NAME, e);
+            logger.log(Level.SEVERE, "Could not copy data from " + oldFolder.getPath(), e);
             FILES.forEach(name -> new File(dataFolder, name).delete());
             return false;
         }

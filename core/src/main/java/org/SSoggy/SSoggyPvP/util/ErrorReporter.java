@@ -11,7 +11,7 @@ public final class ErrorReporter {
     private static final String OWN_PACKAGE = "org.SSoggy.SSoggyPvP.";
     private static final int MAX_CAUSES = 20;
 
-    private static boolean active;
+    private static volatile boolean active;
 
     private ErrorReporter() {}
 

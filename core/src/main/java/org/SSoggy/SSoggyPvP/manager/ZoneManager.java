@@ -145,13 +145,17 @@ public final class ZoneManager {
         synchronized (lock) {
             // a zone created moments ago may still be waiting for its async save
             save();
+            if (dirty) {
+                logger.warning("Keeping in-memory zones because unsaved changes could not be written to zones.yml.");
+                return;
+            }
             Map<String, Object> root = YamlStore.load(core.file(FILE), logger);
             if (root == null) return;
             zones.clear();
             Map<String, Object> section = YamlStore.section(root, "zones");
             for (String key : section.keySet()) {
                 PvPZone zone = read(key, YamlStore.section(section, key), logger);
-                if (zone != null) zones.put(key(key), zone);
+                if (zone != null) zones.put(key(zone.name()), zone);
             }
             zoneList = List.copyOf(zones.values());
             logger.log(Level.INFO, "Loaded {0} zone(s).", String.valueOf(zones.size()));

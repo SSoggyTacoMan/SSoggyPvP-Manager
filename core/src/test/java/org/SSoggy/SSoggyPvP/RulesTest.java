@@ -314,4 +314,97 @@ class RulesTest {
         server.pvp(alice, "off");
         assertFalse(server.data(alice).isPvpEnabled());
     }
+
+    @Test
+    void blockedAttackKeepsRespawnProtection() {
+        bothOn();
+        server.zone("spawn", PvPZone.Type.SAFE);
+        server.core.onDeath(bob, alice);
+        server.core.onRespawn(bob);
+        assertEquals(Reason.PROTECTED, server.state(bob).reason());
+
+        TestServer.enterZone(alice);
+        assertFalse(server.hit(bob, alice));
+        assertEquals(Reason.PROTECTED, server.state(bob).reason());
+        assertFalse(bob.readChat().contains("protection is over"));
+
+        alice.moveTo(0, 64, 0);
+        assertTrue(server.hit(bob, alice));
+        assertNotEquals(Reason.PROTECTED, server.state(bob).reason());
+        assertTrue(bob.readChat().contains("protection is over"));
+    }
+
+    @Test
+    void relogPreservesToggleCooldownAndRespawnProtection() {
+        server.set("toggle-cooldown-seconds", 30, "respawn-protection-seconds", 20);
+        server.pvp(bob, "on");
+        server.quit(bob);
+        bob = server.join("Bob");
+        server.pvp(bob, "off");
+        assertTrue(server.data(bob).isPvpEnabled());
+        assertTrue(bob.readChat().contains("Wait 30s"));
+
+        server.core.onDeath(bob, alice);
+        server.core.onRespawn(bob);
+        assertEquals(Reason.PROTECTED, server.state(bob).reason());
+        server.quit(bob);
+        bob = server.join("Bob");
+        assertEquals(Reason.PROTECTED, server.state(bob).reason());
+        server.seconds(21);
+        assertNotEquals(Reason.PROTECTED, server.state(bob).reason());
+    }
+
+    @Test
+    void reloadingRespawnProtectionToZeroSkipsPendingProtection() {
+        bothOn();
+        server.core.onDeath(bob, alice);
+        server.set("respawn-protection-seconds", 0);
+        server.core.onRespawn(bob);
+        assertNotEquals(Reason.PROTECTED, server.state(bob).reason());
+        assertTrue(bob.chat.isEmpty());
+    }
+
+    @Test
+    void debtBlocksOffButAllowsOn() {
+        server.data(bob).setPvpDebtSeconds(60);
+        server.pvp(bob, "on");
+        assertTrue(server.data(bob).isPvpEnabled());
+        server.pvp(bob, "off");
+        assertTrue(server.data(bob).isPvpEnabled());
+        assertTrue(bob.readChat().contains("forced on for another"));
+    }
+
+    @Test
+    void loggedOutKillerGetsCreditWithoutTouchingStalePlayer() {
+        bothOn();
+        server.set("playtime.kill-reduces-debt-seconds", 30, "playtime.death-reduces-debt-seconds", 20);
+        server.data(alice).setPvpDebtSeconds(100);
+        server.data(bob).setPvpDebtSeconds(100);
+        assertTrue(server.hit(alice, bob));
+        FakePlayer staleAlice = alice;
+        server.quit(alice);
+        staleAlice.chat.clear();
+
+        server.core.onDeath(bob, null);
+        assertEquals(1, server.data(staleAlice).getKills());
+        assertEquals(100, server.data(staleAlice).getPvpDebtSeconds());
+        assertTrue(staleAlice.chat.isEmpty());
+        assertEquals(80, server.data(bob).getPvpDebtSeconds());
+        assertTrue(server.broadcasts.stream().anyMatch(line -> line.contains("Alice killed Bob")));
+    }
+
+    @Test
+    void playerResetClearsProtectionAndCooldown() {
+        FakePlayer admin = server.joinAdmin("Admin");
+        server.set("toggle-cooldown-seconds", 60, "respawn-protection-seconds", 30);
+        server.pvp(bob, "on");
+        server.core.onDeath(bob, alice);
+        server.core.onRespawn(bob);
+        assertEquals(Reason.PROTECTED, server.state(bob).reason());
+
+        server.admin(admin, "player Bob reset");
+        assertNotEquals(Reason.PROTECTED, server.state(bob).reason());
+        server.pvp(bob, "on");
+        assertTrue(server.data(bob).isPvpEnabled());
+    }
 }

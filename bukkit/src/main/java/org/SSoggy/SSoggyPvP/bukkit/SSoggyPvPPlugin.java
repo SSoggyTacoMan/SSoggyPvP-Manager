@@ -23,6 +23,7 @@ public final class SSoggyPvPPlugin extends JavaPlugin {
     private PvPCore core;
     private BukkitTask tickTask;
     private Handler errorHandler;
+    private PlaceholderHook placeholderHook;
 
     @Override
     public void onEnable() {
@@ -50,12 +51,14 @@ public final class SSoggyPvPPlugin extends JavaPlugin {
         tickTask = getServer().getScheduler().runTaskTimer(this, core::tick, 1L, 1L);
 
         if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            new PlaceholderHook(platform, core).register();
+            placeholderHook = new PlaceholderHook(platform, core);
+            placeholderHook.register();
         }
     }
 
     @Override
     public void onDisable() {
+        if (placeholderHook != null) placeholderHook.unregister();
         if (tickTask != null) tickTask.cancel();
         if (core != null) core.stop();
         if (errorHandler != null) getServer().getLogger().removeHandler(errorHandler);

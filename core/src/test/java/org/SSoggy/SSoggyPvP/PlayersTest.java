@@ -84,13 +84,14 @@ class PlayersTest {
     }
 
     @Test
-    void brokenDataIsBackedUpBeforeItIsReplaced() throws IOException {
+    void brokenDataIsBackedUpAndOriginalFilePreserved() throws IOException {
         String broken = "players:\n  \"unclosed: {{{\n";
         Files.writeString(file, broken);
         new TestServer(folder).core.stop();
         File[] backups = folder.listFiles((dir, name) -> name.startsWith("playerdata.yml.broken-"));
         assertEquals(1, backups.length);
         assertEquals(broken, Files.readString(backups[0].toPath()));
+        assertEquals(broken, Files.readString(file));
     }
 
     @Test
@@ -101,7 +102,7 @@ class PlayersTest {
         restarted.core.stop();
         assertTrue(file.toFile().setReadable(true));
         assertEquals("players: {}\n", Files.readString(file));
-        assertTrue(restarted.log.stream().anyMatch(line -> line.contains("Could not save playerdata.yml")));
+        assertTrue(restarted.log.stream().anyMatch(line -> line.contains("Refusing to overwrite playerdata.yml")));
     }
 
     @Test
@@ -328,5 +329,102 @@ class PlayersTest {
         server.pvp(bob, "on");
         assertEquals(List.of(), bob.chat);
         assertNull(bob.actionBar);
+    }
+
+    @Test
+    void disablingGuiOnReloadClosesOpenMenusAndBlocksClicks() {
+        server.pvp(bob, "menu");
+        assertNotNull(bob.menu);
+        server.set("gui.enabled", false);
+        assertNull(bob.menu);
+        server.core.status().click(bob, StatusView.SLOT_TOGGLE);
+        assertFalse(server.data(bob).isPvpEnabled());
+        assertTrue(bob.readChat().contains("menu is disabled"));
+    }
+
+    @Test
+    void nextForcedAndDebtPlaceholdersRespectApplicability() {
+        server.data(bob).setPvpDebtSeconds(120);
+        bob.permissions.add(PvPCore.BYPASS_PERMISSION);
+        assertEquals("0s", server.core.placeholder(bob, "debt"));
+        assertEquals("", server.core.placeholder(bob, "next_forced"));
+        server.set("playtime.enabled", false);
+        bob.permissions.remove(PvPCore.BYPASS_PERMISSION);
+        assertEquals("0s", server.core.placeholder(bob, "debt"));
+        assertEquals("", server.core.placeholder(bob, "next_forced"));
+    }
+
+    @Test
+    void toggleAndSidebarRequestSave() throws IOException {
+        server.pvp(bob, "on");
+        server.pvp(bob, "board");
+        assertFalse(Files.exists(file));
+        server.ticks(60);
+        String saved = Files.readString(file);
+        assertTrue(saved.contains("pvp-enabled: true"));
+        assertTrue(saved.contains("scoreboard: false"));
+    }
+
+    @Test
+    void logCommandAcceptsPlainIntegersOnly() {
+        server.admin(alice, "event truce 5m");
+        server.admin(alice, "log 5m");
+        assertTrue(alice.readChat().contains("Usage: /pvpadmin log [lines]"));
+        server.admin(alice, "log 1000000000");
+        assertTrue(alice.readChat().contains("event truce 5m"));
+    }
+
+    @Test
+    void zoneCreateArgFiveAndUsePermissionCompletion() {
+        assertEquals(List.of("full-height"),
+                server.core.adminCommand().complete(alice, new String[]{"zone", "create", "a", "safe", ""}));
+        assertEquals(List.of("pvp", "safe"),
+                server.core.adminCommand().complete(alice, new String[]{"zone", "create", "a", "full-height", ""}));
+        bob.permissions.remove(PvPCore.USE_PERMISSION);
+        assertEquals(List.of(), server.core.pvpCommand().complete(bob, new String[]{""}));
+    }
+
+    @Test
+    void consoleBareStatsShowsUsage() {
+        server.core.pvpCommand().run(server.console(), new String[]{"stats"});
+        assertEquals(List.of("Usage: /pvp stats <player>"), server.consoleOutput);
+    }
+
+    @Test
+    void blankStatsLinesSuppressedInMenuAndChatAndHiddenSidebarIgnored() {
+        server.set("stats.header", "", "stats.kills", "", "scoreboard.enabled", false);
+        server.pvp(bob, "menu");
+        assertTrue(bob.menu.items().get(StatusView.SLOT_STATS).lore().stream().noneMatch(String::isEmpty));
+        bob.chat.clear();
+        server.core.status().click(bob, StatusView.SLOT_SIDEBAR);
+        assertTrue(bob.chat.isEmpty());
+        server.pvp(bob, "stats bob");
+        assertFalse(bob.readChat().startsWith("\n"));
+    }
+
+    @Test
+    void readOnlyPeekDoesNotCreateEmptyRecords() {
+        java.util.UUID unknown = java.util.UUID.randomUUID();
+        assertNull(server.core.players().peek(unknown));
+        assertFalse(server.core.players().all().containsKey(unknown));
+    }
+
+    @Test
+    void corruptPlayerFieldsAreClampedOnLoad() throws IOException {
+        Files.writeString(file, """
+                players:
+                  %s:
+                    name: Clamped
+                    cycle-progress-seconds: -50
+                    processed-cycles: 9000000000
+                    kills: 3000000000
+                    streak: 5
+                    best-streak: 3000000000
+                """.formatted(bob.id()));
+        PlayerData loaded = new TestServer(folder).core.players().get(bob.id());
+        assertEquals(0, loaded.getCycleProgressSeconds());
+        assertEquals(Integer.MAX_VALUE, loaded.getProcessedCycles());
+        assertEquals(Integer.MAX_VALUE, loaded.getKills());
+        assertEquals(Integer.MAX_VALUE, loaded.getBestStreak());
     }
 }

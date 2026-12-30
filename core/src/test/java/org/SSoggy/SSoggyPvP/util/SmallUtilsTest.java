@@ -32,4 +32,11 @@ class SmallUtilsTest {
         assertFalse(ErrorReporter.isOurs(theirs));
         assertFalse(ErrorReporter.isOurs(null));
     }
+
+    @Test
+    void adminLogZeroOrNegativeCountReturnsEmpty(@org.junit.jupiter.api.io.TempDir java.io.File folder) {
+        AdminLog log = new AdminLog(new java.io.File(folder, "admin.log"), java.util.logging.Logger.getAnonymousLogger());
+        assertEquals(java.util.List.of(), log.last(0));
+        assertEquals(java.util.List.of(), log.last(-3));
+    }
 }

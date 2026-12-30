@@ -98,14 +98,27 @@ public final class Config {
     }
 
     public long getLong(String key) {
-        Number value = get(key, Number.class);
-        return value == null ? 0 : value.longValue();
+        return readWholeNumber(key, get(key, Number.class));
+    }
+
+    private long readWholeNumber(String key, Number raw) {
+        if (raw == null) return 0;
+        if (!(raw instanceof Integer) && !(raw instanceof Long) && raw.doubleValue() != Math.rint(raw.doubleValue())) {
+            logger.log(Level.WARNING, "''{0}'' should be a whole number in config.yml; {1} was rounded down.",
+                    new Object[]{key, raw});
+        }
+        return raw.longValue();
     }
 
     /** Reads a whole number, warning and using {@code fallback} when it is below {@code min}. */
     public long getAtLeast(String key, long min, long fallback) {
-        long value = getLong(key);
-        if (value >= min) return value;
+        return getBetween(key, min, Long.MAX_VALUE, fallback);
+    }
+
+    /** Reads a whole number, warning and using {@code fallback} when it is outside {@code [min, max]}. */
+    public long getBetween(String key, long min, long max, long fallback) {
+        long value = readWholeNumber(key, get(key, Number.class));
+        if (value >= min && value <= max) return value;
         logger.log(Level.WARNING, "Invalid value {0} for ''{1}'' in config.yml, using {2}.",
                 new Object[]{String.valueOf(value), key, String.valueOf(fallback)});
         return fallback;
@@ -113,7 +126,12 @@ public final class Config {
 
     public String getString(String key) {
         Object value = find(own, key);
-        if (value == null || value instanceof Map || value instanceof List) value = find(DEFAULTS, key);
+        if (value instanceof Map || value instanceof List) {
+            logger.log(Level.WARNING, "''{0}'' has the wrong kind of value in config.yml, using the default.", key);
+            value = find(DEFAULTS, key);
+        } else if (value == null) {
+            value = find(DEFAULTS, key);
+        }
         return value == null ? "" : String.valueOf(value);
     }
 

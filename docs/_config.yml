@@ -1,5 +1,5 @@
 title: SSoggyPvP-Manager
-description: Per-player PvP toggle, forced PvP zones and playtime debt for Paper, Purpur and Spigot
+description: Per-player PvP toggle, PvP and safe zones, and playtime debt for Paper, Purpur, Spigot, Fabric, Quilt, NeoForge and Forge
 baseurl: "/SSoggyPvP-Manager"
 url: ""
 theme: jekyll-theme-cayman

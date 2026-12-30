@@ -36,8 +36,8 @@ public final class ZoneTracker {
 
     public void loadConfig() {
         Config config = core.config();
-        chatCooldownMillis = config.getAtLeast("zone-exit-cooldowns.chat", 0, 0) * 1000;
-        actionbarCooldownMillis = config.getAtLeast("zone-exit-cooldowns.actionbar", 0, 0) * 1000;
+        chatCooldownMillis = config.getBetween("zone-exit-cooldowns.chat", 0, 86_400L * 365, 0) * 1000;
+        actionbarCooldownMillis = config.getBetween("zone-exit-cooldowns.actionbar", 0, 86_400L * 365, 0) * 1000;
         bossbarEnabled = config.getBoolean("zone-bossbar.enabled");
         bossbarColor = config.getEnum("zone-bossbar.color", BarColor.class, BarColor.RED);
         safeBossbarColor = config.getEnum("zone-bossbar.safe-color", BarColor.class, BarColor.GREEN);

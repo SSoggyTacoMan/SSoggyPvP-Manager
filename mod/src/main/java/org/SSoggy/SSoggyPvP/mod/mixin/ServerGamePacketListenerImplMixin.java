@@ -24,7 +24,11 @@ abstract class ServerGamePacketListenerImplMixin {
         if (PvPMod.blocksCommand(player, command)) info.cancel();
     }
 
-    @Inject(method = "performSignedChatCommand", at = @At("HEAD"), cancellable = true)
+    // run after collectSignedArguments so blocking a signed command never desyncs the chat signature chain
+    @Inject(method = "performSignedChatCommand",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"),
+            cancellable = true)
     private void ssoggypvp$onSignedCommand(ServerboundChatCommandSignedPacket packet, LastSeenMessages lastSeen, CallbackInfo info) {
         if (PvPMod.blocksCommand(player, packet.command())) info.cancel();
     }

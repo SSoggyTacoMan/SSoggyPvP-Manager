@@ -39,6 +39,6 @@ final class PlaceholderHook extends PlaceholderExpansion {
 
     @Override
     public String onPlaceholderRequest(Player player, String key) {
-        return player == null ? "" : core.placeholder(platform.player(player), key);
+        return player == null || !platform.isRealPlayer(player) ? "" : core.placeholder(platform.player(player), key);
     }
 }

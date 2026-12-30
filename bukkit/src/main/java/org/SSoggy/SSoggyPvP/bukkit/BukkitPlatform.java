@@ -1,12 +1,14 @@
 package org.SSoggy.SSoggyPvP.bukkit;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,9 +32,14 @@ import org.SSoggy.SSoggyPvP.platform.PvPPlayer;
 
 final class BukkitPlatform implements Platform {
 
+    private static final long OFFLINE_CACHE_MILLIS = 60_000L;
+    private static final Method GET_OFFLINE_IF_CACHED = findOfflineIfCached();
+
     private final JavaPlugin plugin;
     private final NamespacedKey wandKey;
-    private final Map<UUID, BukkitPlayer> players = new HashMap<>();
+    private final Map<UUID, BukkitPlayer> players = new ConcurrentHashMap<>();
+    private Map<String, UUID> offlineCache = Map.of();
+    private long offlineCacheAt;
     private PvPCore core;
     private Material wandMaterial = Material.BLAZE_ROD;
     private Particle previewParticle = Particle.FLAME;
@@ -67,6 +74,11 @@ final class BukkitPlatform implements Platform {
         return players.containsKey(player.getUniqueId());
     }
 
+    /** True for online real players and real players who previously joined (and later disconnected). */
+    boolean isKnownPlayer(Player player) {
+        return players.containsKey(player.getUniqueId()) || core.players().peek(player.getUniqueId()) != null;
+    }
+
     @Override
     public String version() {
         return plugin.getDescription().getVersion();
@@ -94,10 +106,30 @@ final class BukkitPlatform implements Platform {
 
     @Override
     public UUID findOfflinePlayer(String name) {
-        for (OfflinePlayer offline : Bukkit.getOfflinePlayers()) {
-            if (name.equalsIgnoreCase(offline.getName())) return offline.getUniqueId();
+        if (GET_OFFLINE_IF_CACHED != null) {
+            try {
+                Object offline = GET_OFFLINE_IF_CACHED.invoke(null, name);
+                return offline instanceof OfflinePlayer found ? found.getUniqueId() : null;
+            } catch (ReflectiveOperationException ignored) { }
         }
-        return null;
+        long now = System.currentTimeMillis();
+        if (offlineCacheAt == 0 || now - offlineCacheAt >= OFFLINE_CACHE_MILLIS) {
+            Map<String, UUID> rebuilt = new HashMap<>();
+            for (OfflinePlayer offline : Bukkit.getOfflinePlayers()) {
+                if (offline.getName() != null) rebuilt.putIfAbsent(offline.getName().toLowerCase(Locale.ROOT), offline.getUniqueId());
+            }
+            offlineCache = rebuilt;
+            offlineCacheAt = now;
+        }
+        return offlineCache.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    private static Method findOfflineIfCached() {
+        try {
+            return Bukkit.class.getMethod("getOfflinePlayerIfCached", String.class);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
     }
 
     @Override

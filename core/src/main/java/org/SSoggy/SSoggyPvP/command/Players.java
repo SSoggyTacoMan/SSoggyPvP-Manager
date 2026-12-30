@@ -33,7 +33,8 @@ final class Players {
 
     /** The player's name with its real capitals when that is known. */
     static String name(PvPCore core, UUID id, String typed) {
-        String saved = core.players().get(id).getName();
+        PlayerData data = core.players().peek(id);
+        String saved = data != null ? data.getName() : null;
         return saved != null ? saved : typed;
     }
 

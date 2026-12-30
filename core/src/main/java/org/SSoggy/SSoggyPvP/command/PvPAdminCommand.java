@@ -187,6 +187,9 @@ public final class PvPAdminCommand {
             case "reset" -> {
                 core.players().reset(id);
                 core.combat().clear(id);
+                core.rules().clear(id);
+                PvPPlayer online = core.onlineById().get(id);
+                if (online != null) core.updateSidebar(online);
                 core.requestSave();
                 log(source, args);
                 source.send("§aReset all PvP data of §f" + name + "§a.");
@@ -198,7 +201,8 @@ public final class PvPAdminCommand {
     }
 
     private void showPlayer(CommandSource source, UUID id, String name) {
-        PlayerData data = core.players().get(id);
+        PlayerData existing = core.players().peek(id);
+        PlayerData data = existing != null ? existing : core.players().defaults();
         source.send("§6§lPlayer " + name);
         source.send("§7PvP toggle: " + core.status().onOff(data.isPvpEnabled()));
         source.send("§7Forced PvP debt: §f" + Text.time(data.getPvpDebtSeconds()));
@@ -255,12 +259,23 @@ public final class PvPAdminCommand {
     }
 
     private void showLog(CommandSource source, String[] args) {
-        long count = args.length < 2 ? LOG_LINES : TimeUtil.parseDuration(args[1]);
-        if (count < 1) {
-            source.send("§cUsage: /pvpadmin log [lines]");
-            return;
+        int count = LOG_LINES;
+        if (args.length >= 2) {
+            if (!args[1].matches("\\d+")) {
+                source.send("§cUsage: /pvpadmin log [lines]");
+                return;
+            }
+            try {
+                count = Math.min(Integer.parseInt(args[1]), MAX_LOG_LINES);
+            } catch (NumberFormatException e) {
+                count = MAX_LOG_LINES;
+            }
+            if (count < 1) {
+                source.send("§cUsage: /pvpadmin log [lines]");
+                return;
+            }
         }
-        List<String> lines = core.adminLog().last((int) Math.min(count, MAX_LOG_LINES));
+        List<String> lines = core.adminLog().last(count);
         if (lines.isEmpty()) source.send("§7No admin changes have been logged yet.");
         lines.forEach(line -> source.send("§7" + line));
     }
@@ -298,7 +313,15 @@ public final class PvPAdminCommand {
                 case 3 -> List.of("delete", "type", "info").contains(second) ? core.zones().names() : List.of();
                 case 4 -> second.equals("create") ? List.of("pvp", "safe", FULL_HEIGHT)
                         : second.equals("type") ? List.of("pvp", "safe") : List.of();
-                case 5 -> second.equals("create") ? List.of(FULL_HEIGHT) : List.of();
+                case 5 -> {
+                    if (!second.equals("create")) yield List.of();
+                    String fourth = args[3].toLowerCase(Locale.ROOT);
+                    yield switch (fourth) {
+                        case "pvp", "safe" -> List.of(FULL_HEIGHT);
+                        case FULL_HEIGHT -> List.of("pvp", "safe");
+                        default -> List.of();
+                    };
+                }
                 default -> List.of();
             };
             case "player" -> switch (args.length) {

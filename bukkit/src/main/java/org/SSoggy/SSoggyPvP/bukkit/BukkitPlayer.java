@@ -116,7 +116,7 @@ final class BukkitPlayer implements PvPPlayer {
 
     @Override
     public void actionBar(String text) {
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(text));
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(text));
     }
 
     @Override
@@ -144,7 +144,8 @@ final class BukkitPlayer implements PvPPlayer {
         shown.setTitle(title);
         shown.setColor(convert(color));
         shown.setStyle(convert(style));
-        shown.setProgress(Math.max(0, Math.min(1, progress)));
+        float clamped = Float.isNaN(progress) ? 0f : Math.max(0f, Math.min(1f, progress));
+        shown.setProgress(clamped);
     }
 
     private static org.bukkit.boss.BarColor convert(BarColor color) {
@@ -173,15 +174,21 @@ final class BukkitPlayer implements PvPPlayer {
         }
         Objective objective = sidebar.getObjective(OBJECTIVE);
         if (!title.equals(objective.getDisplayName())) objective.setDisplayName(title);
-        // touches only what changed, so the sidebar does not flicker
-        Set<String> shown = new HashSet<>(lines);
+        // give every row a unique invisible suffix so duplicate lines never collapse into one
+        Set<String> shown = new HashSet<>();
+        int score = lines.size();
+        for (int i = 0; i < lines.size(); i++) {
+            String entry = lines.get(i) + rowTag(i);
+            shown.add(entry);
+            objective.getScore(entry).setScore(score--);
+        }
         for (String entry : sidebar.getEntries()) {
             if (!shown.contains(entry)) sidebar.resetScores(entry);
         }
-        int score = lines.size();
-        for (String line : lines) {
-            objective.getScore(line).setScore(score--);
-        }
+    }
+
+    private static String rowTag(int index) {
+        return "§" + Integer.toHexString(index & 15) + "§r";
     }
 
     @Override

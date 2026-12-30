@@ -1,5 +1,6 @@
 package org.SSoggy.SSoggyPvP.mod.loader;
 
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,11 +46,14 @@ public final class NeoForgeEntry {
     @SuppressWarnings("unchecked")
     private static PermissionNode.PermissionResolver<Boolean> defaultFor(String permission) {
         return (PermissionNode.PermissionResolver<Boolean>) Proxy.newProxyInstance(NeoForgeEntry.class.getClassLoader(),
-                new Class<?>[]{PermissionNode.PermissionResolver.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "resolve" -> ModPermissions.byDefault(permissionsOf(args[0]), permission);
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    case "equals" -> proxy == args[0];
-                    default -> "default for " + permission;
+                new Class<?>[]{PermissionNode.PermissionResolver.class}, (proxy, method, args) -> {
+                    if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
+                    return switch (method.getName()) {
+                        case "resolve" -> ModPermissions.byDefault(permissionsOf(args[0]), permission);
+                        case "hashCode" -> System.identityHashCode(proxy);
+                        case "equals" -> proxy == args[0];
+                        default -> "default for " + permission;
+                    };
                 });
     }
 

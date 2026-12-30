@@ -21,7 +21,7 @@ public record PvPZone(String name, Type type, String world, int x1, int y1, int 
     }
 
     public boolean contains(String worldName, int x, int y, int z) {
-        return x >= x1 && x <= x2 && y >= y1 && y <= y2 && z >= z1 && z <= z2 && world.equals(worldName);
+        return x >= x1 && x <= x2 && y >= y1 && y <= y2 && z >= z1 && z <= z2 && world.equalsIgnoreCase(worldName);
     }
 
     public long width() {

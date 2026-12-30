@@ -18,6 +18,9 @@ import org.SSoggy.SSoggyPvP.util.Text;
 /** Counts playtime, turns finished cycles into forced-PvP debt and counts that debt down. */
 public final class PlaytimeManager {
 
+    private static final long MAX_MINUTES = 5_256_000L; // 10 years
+    private static final long MAX_SECONDS = MAX_MINUTES * 60;
+
     private final PvPCore core;
     private final Map<UUID, Session> sessions = new HashMap<>();
 
@@ -64,26 +67,27 @@ public final class PlaytimeManager {
 
         // configs from 2.2.x and older only have hours-per-cycle and forced-minutes
         cycleSeconds = usesLegacyKey(config, "playtime.minutes-per-cycle", "playtime.hours-per-cycle")
-                ? config.getAtLeast("playtime.hours-per-cycle", 1, 1) * 3600
-                : config.getAtLeast("playtime.minutes-per-cycle", 1, 60) * 60;
+                ? config.getBetween("playtime.hours-per-cycle", 1, MAX_MINUTES / 60, 1) * 3600
+                : config.getBetween("playtime.minutes-per-cycle", 1, MAX_MINUTES, 60) * 60;
         long ratio = config.getLong("playtime.debt-ratio-seconds-per-minute");
         if (ratio >= 0) {
-            debtPerCycle = cycleSeconds / 60 * ratio;
+            long minutes = cycleSeconds / 60;
+            debtPerCycle = ratio > MAX_SECONDS / minutes ? MAX_SECONDS : minutes * ratio;
         } else if (usesLegacyKey(config, "playtime.forced-seconds", "playtime.forced-minutes")) {
-            debtPerCycle = config.getAtLeast("playtime.forced-minutes", 0, 20) * 60;
+            debtPerCycle = config.getBetween("playtime.forced-minutes", 0, MAX_MINUTES, 20) * 60;
         } else {
-            debtPerCycle = config.getAtLeast("playtime.forced-seconds", 0, 1200);
+            debtPerCycle = config.getBetween("playtime.forced-seconds", 0, MAX_SECONDS, 1200);
         }
-        maxDebtSeconds = config.getAtLeast("playtime.max-debt-seconds", 0, 0);
-        graceSeconds = config.getAtLeast("playtime.new-player-grace-minutes", 0, 0) * 60;
+        maxDebtSeconds = config.getBetween("playtime.max-debt-seconds", 0, MAX_SECONDS, 0);
+        graceSeconds = config.getBetween("playtime.new-player-grace-minutes", 0, MAX_MINUTES, 0) * 60;
 
         minPlayers = config.getAtLeast("playtime.min-players", 1, 2);
         soloAccumulate = config.getBoolean("playtime.solo-accumulate");
         soloForced = config.getBoolean("playtime.solo-forced");
         accumulateWhileForced = config.getBoolean("playtime.accumulate-while-forced");
-        afkSeconds = config.getAtLeast("playtime.afk-minutes", 0, 0) * 60;
-        killReduction = config.getAtLeast("playtime.kill-reduces-debt-seconds", 0, 0);
-        deathReduction = config.getAtLeast("playtime.death-reduces-debt-seconds", 0, 0);
+        afkSeconds = config.getBetween("playtime.afk-minutes", 0, MAX_MINUTES, 0) * 60;
+        killReduction = config.getBetween("playtime.kill-reduces-debt-seconds", 0, MAX_SECONDS, 0);
+        deathReduction = config.getBetween("playtime.death-reduces-debt-seconds", 0, MAX_SECONDS, 0);
 
         announceDebt = config.getBoolean("playtime.announce-debt");
         actionbarCountdown = config.getBoolean("playtime.actionbar-countdown");
@@ -229,9 +233,9 @@ public final class PlaytimeManager {
         core.title(player, "debt-end");
     }
 
-    /** Applies the configured debt reductions after one player killed another. */
+    /** Applies the configured debt reductions after one player killed another. {@code killer} may be null if offline. */
     void onKill(PvPPlayer killer, PvPPlayer victim) {
-        reduceDebt(killer, killReduction);
+        if (killer != null) reduceDebt(killer, killReduction);
         reduceDebt(victim, deathReduction);
     }
 

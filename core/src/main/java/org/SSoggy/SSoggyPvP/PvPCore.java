@@ -130,11 +130,17 @@ public final class PvPCore {
         stats.loadConfig();
         rules.loadConfig();
         zoneTracker.loadConfig();
+        if (!config.getBoolean("gui.enabled")) {
+            for (PvPPlayer player : platform.onlinePlayers()) {
+                if (player.hasMenuOpen()) player.closeMenu();
+            }
+        }
+        if (config.getBoolean("check-for-updates")) updateChecker.start();
         scheduleAutosave();
     }
 
     private void scheduleAutosave() {
-        nextAutosave = ticks + config.getAtLeast("save-interval", 1, 5) * 60 * 20;
+        nextAutosave = ticks + config.getBetween("save-interval", 1, 10_080, 5) * 60 * 20;
     }
 
     public void tick() {
@@ -143,20 +149,23 @@ public final class PvPCore {
         if (ticks % 5 == 0) zoneTracker.tick();
         if (ticks % 10 == 0) {
             zoneTracker.drawSelections();
-            for (PvPPlayer player : platform.onlinePlayers()) {
-                if (player.hasMenuOpen()) player.openMenu(status.menu(player));
+            if (config.getBoolean("gui.enabled")) {
+                for (PvPPlayer player : platform.onlinePlayers()) {
+                    if (player.hasMenuOpen()) player.openMenu(status.menu(player));
+                }
             }
         }
         if (ticks % 20 == 0) {
             event.tick();
             combat.tick();
+            rules.tick();
             playtime.tick();
             stats.tick();
             platform.onlinePlayers().forEach(this::updateSidebar);
         }
         if (ticks >= nextAutosave) {
             scheduleAutosave();
-            platform.runAsync(this::saveAll);
+            saveAllAsync();
         }
     }
 
@@ -176,9 +185,9 @@ public final class PvPCore {
         delayed.add(new Delayed(ticks + delayTicks, task));
     }
 
-    private void saveAll() {
-        players.save();
-        zones.save();
+    private void saveAllAsync() {
+        players.saveAsync();
+        platform.runAsync(zones::save);
     }
 
     /** Saves player data soon, off the main thread. Requests made in the meantime share one write. */
@@ -187,7 +196,7 @@ public final class PvPCore {
         savePending = true;
         later(SAVE_DELAY_TICKS, () -> {
             savePending = false;
-            platform.runAsync(players::save);
+            players.saveAsync();
         });
     }
 
@@ -198,7 +207,8 @@ public final class PvPCore {
             if (!player.isOnline()) return;
             long debt = players.get(player).getPvpDebtSeconds();
             if (debt > 0 && playtime.appliesTo(player)) message(player, "debt-join-reminder", "%time%", Text.time(debt));
-            if (updateChecker.latest() != null && player.hasPermission(ADMIN_PERMISSION)) {
+            if (config.getBoolean("check-for-updates") && updateChecker.latest() != null
+                    && player.hasPermission(ADMIN_PERMISSION)) {
                 message(player, "update-available", "%latest%", updateChecker.latest(), "%current%", platform.version());
             }
         });
@@ -217,14 +227,16 @@ public final class PvPCore {
     /** {@code killer} is the player who gets the credit, or null. */
     public void onDeath(PvPPlayer victim, PvPPlayer killer) {
         PvPState state = rules.stateOutsideCombat(victim);
-        PvPPlayer by = killer == null || killer.id().equals(victim.id()) ? combat.takeLoggedOutKiller(victim) : killer;
+        CombatManager.Killer by = killer != null && !killer.id().equals(victim.id())
+                ? new CombatManager.Killer(killer.id(), killer.name())
+                : combat.takeLoggedOutKiller(victim);
         combat.clear(victim.id());
         if (by != null) {
             if (config.getBoolean("kill-feed.enabled")) {
                 broadcast("kill-feed", "%killer%", by.name(), "%victim%", victim.name(), "%world%", victim.world(),
                         "%x%", String.valueOf(victim.x()), "%y%", String.valueOf(victim.y()), "%z%", String.valueOf(victim.z()));
             }
-            stats.onKill(by, victim);
+            stats.onKill(by.id(), by.name(), victim);
             rules.protectAfterRespawn(victim.id());
         }
         // covers falls, lava and other deaths without a killer too
@@ -289,8 +301,11 @@ public final class PvPCore {
             case "forced" -> String.valueOf(state.isForced());
             case "reason" -> status.reason(state);
             case "zone" -> zones.at(player) == null ? "" : zones.at(player).name();
-            case "debt" -> Text.time(data.getPvpDebtSeconds());
-            case "next_forced" -> Text.time(playtime.secondsUntilForcedPvP(player));
+            case "debt" -> Text.time(playtime.appliesTo(player) ? data.getPvpDebtSeconds() : 0);
+            case "next_forced" -> {
+                long next = playtime.secondsUntilForcedPvP(player);
+                yield next < 0 ? "" : Text.time(next);
+            }
             case "combat" -> Text.time(combat.secondsLeft(player));
             case "kills" -> String.valueOf(data.getKills());
             case "deaths" -> String.valueOf(data.getDeaths());

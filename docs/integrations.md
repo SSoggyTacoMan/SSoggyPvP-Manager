@@ -15,7 +15,7 @@ On Paper, Purpur and Spigot, install [PlaceholderAPI](https://modrinth.com/plugi
 | `%ssoggypvp_reason%` | `a PvP zone`, or nothing when it is their own toggle |
 | `%ssoggypvp_zone%` | `arena`, or nothing outside zones |
 | `%ssoggypvp_debt%` | Playtime debt left |
-| `%ssoggypvp_next_forced%` | Playtime until the next forced PvP |
+| `%ssoggypvp_next_forced%` | Playtime until the next forced PvP, or empty when none applies |
 | `%ssoggypvp_combat%` | Time left in combat |
 | `%ssoggypvp_kills%`, `%ssoggypvp_deaths%` | `12` |
 | `%ssoggypvp_streak%`, `%ssoggypvp_best_streak%` | `3` |

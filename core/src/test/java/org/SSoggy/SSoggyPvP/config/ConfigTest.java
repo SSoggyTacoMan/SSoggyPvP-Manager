@@ -64,6 +64,32 @@ class ConfigTest {
     }
 
     @Test
+    void getBetweenRejectsOutOfRangeValues() throws IOException {
+        Config config = load("combat-tag:\n  seconds: 999999999\n");
+        assertEquals(10, config.getBetween("combat-tag.seconds", 0, 1000, 10));
+        assertEquals(10, config.getBetween("combat-tag.seconds", 0, 999999999, 10) == 999999999 ? 10 : -1);
+    }
+
+    @Test
+    void fractionalNumberAndWrongStringTypeLogWarnings() throws IOException {
+        java.util.List<String> messages = new java.util.ArrayList<>();
+        Logger capturing = Logger.getAnonymousLogger();
+        capturing.setUseParentHandlers(false);
+        capturing.addHandler(new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord r) { messages.add(r.getMessage()); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+        File file = new File(folder, "warn.yml");
+        Files.writeString(file.toPath(), "playtime:\n  debt-ratio-seconds-per-minute: 0.5\nmessages:\n  board-on: [a, b]\n");
+        Config config = Config.load(file, capturing);
+        assertEquals(0, config.getLong("playtime.debt-ratio-seconds-per-minute"));
+        assertEquals("&aSidebar on.", config.getString("messages.board-on"));
+        assertTrue(messages.stream().anyMatch(m -> m.contains("whole number")), messages::toString);
+        assertTrue(messages.stream().anyMatch(m -> m.contains("wrong kind of value")), messages::toString);
+    }
+
+    @Test
     void savedDataComesBackAndLeavesNoTemporaryFile() {
         File file = new File(folder, "data.yml");
         Map<String, Object> data = Map.of("on", Map.of("123", 5L, "name", "yes"));

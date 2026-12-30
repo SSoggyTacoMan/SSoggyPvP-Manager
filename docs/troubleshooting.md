@@ -42,7 +42,7 @@ See [Sidebar and other plugins](configuration#sidebar-and-other-plugins).
 
 ## There is a file ending in .broken
 
-`playerdata.yml` or `zones.yml` could not be read, usually because of a typo. The plugin kept a copy before starting over. Stop the server, fix the copy, rename it back and start the server.
+`playerdata.yml` or `zones.yml` could not be read, usually because of a typo. The plugin keeps a copy and refuses to overwrite `playerdata.yml` until you fix it. Stop the server, fix the copy, rename it back and start the server.
 
 ## Still stuck?
 

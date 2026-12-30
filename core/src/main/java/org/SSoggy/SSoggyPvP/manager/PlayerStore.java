@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -20,6 +21,9 @@ public final class PlayerStore {
     private final PvPCore core;
     private final Map<UUID, PlayerData> players = new ConcurrentHashMap<>();
     private final Object saveLock = new Object();
+    private final AtomicLong nextSnapshotSeq = new AtomicLong();
+    private long writtenSnapshotSeq;
+    private volatile boolean loadFailed;
 
     public PlayerStore(PvPCore core) {
         this.core = core;
@@ -31,6 +35,15 @@ public final class PlayerStore {
 
     public PlayerData get(UUID id) {
         return players.computeIfAbsent(id, key -> newData());
+    }
+
+    /** Returns the player's data without creating a persistent empty record, or null if absent. */
+    public PlayerData peek(UUID id) {
+        return players.get(id);
+    }
+
+    public PlayerData defaults() {
+        return newData();
     }
 
     public Map<UUID, PlayerData> all() {
@@ -53,7 +66,12 @@ public final class PlayerStore {
     public void load() {
         Logger logger = core.platform().logger();
         Map<String, Object> root = YamlStore.load(core.file(FILE), logger);
-        if (root == null) return;
+        if (root == null) {
+            loadFailed = true;
+            logger.severe("Refusing to overwrite playerdata.yml until it is fixed and the server restarts.");
+            return;
+        }
+        loadFailed = false;
         Map<String, Object> section = YamlStore.section(root, "players");
         for (String key : section.keySet()) {
             try {
@@ -71,28 +89,52 @@ public final class PlayerStore {
         if (saved.get("pvp-enabled") instanceof Boolean on) data.setPvpEnabled(on);
         if (saved.get("scoreboard") instanceof Boolean on) data.setScoreboardEnabled(on);
         data.setTotalPlaytimeSeconds(number(saved, "total-playtime-seconds", 0));
-        data.setProcessedCycles((int) number(saved, "processed-cycles", 0));
-        data.setCycleProgressSeconds(number(saved, "cycle-progress-seconds", PlayerData.PROGRESS_UNKNOWN));
+        data.setProcessedCycles(clampedInt(saved, "processed-cycles"));
+        long progress = number(saved, "cycle-progress-seconds", PlayerData.PROGRESS_UNKNOWN);
+        data.setCycleProgressSeconds(progress == PlayerData.PROGRESS_UNKNOWN ? PlayerData.PROGRESS_UNKNOWN : Math.max(0, progress));
         data.setPvpDebtSeconds(number(saved, "pvp-debt-seconds", 0));
-        data.setKills((int) number(saved, "kills", 0));
-        data.setDeaths((int) number(saved, "deaths", 0));
-        data.setStreak((int) number(saved, "streak", 0));
-        data.setBestStreak((int) Math.max(data.getStreak(), number(saved, "best-streak", 0)));
+        data.setKills(clampedInt(saved, "kills"));
+        data.setDeaths(clampedInt(saved, "deaths"));
+        data.setStreak(clampedInt(saved, "streak"));
+        data.setBestStreak(Math.max(data.getStreak(), clampedInt(saved, "best-streak")));
         return data;
+    }
+
+    private static int clampedInt(Map<String, Object> saved, String key) {
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, number(saved, key, 0)));
     }
 
     private static long number(Map<String, Object> saved, String key, long fallback) {
         return saved.get(key) instanceof Number number ? number.longValue() : fallback;
     }
 
-    /** May run on any thread. */
+    /** Takes a consistent snapshot on the main thread and writes it asynchronously. */
+    public void saveAsync() {
+        if (loadFailed) return;
+        long seq = nextSnapshotSeq.incrementAndGet();
+        Map<String, Object> snapshot = snapshot();
+        core.platform().runAsync(() -> writeSnapshot(seq, snapshot));
+    }
+
+    /** Saves synchronously on the current thread (used during shutdown). */
     public void save() {
-        // the snapshot is taken inside the lock: otherwise an async save that started earlier could
-        // finish last and overwrite the shutdown save with older data
+        if (loadFailed) return;
+        long seq = nextSnapshotSeq.incrementAndGet();
+        writeSnapshot(seq, snapshot());
+    }
+
+    private Map<String, Object> snapshot() {
+        Map<String, Object> section = new LinkedHashMap<>();
+        players.forEach((id, data) -> section.put(id.toString(), write(data)));
+        return section;
+    }
+
+    private void writeSnapshot(long seq, Map<String, Object> section) {
         synchronized (saveLock) {
-            Map<String, Object> section = new LinkedHashMap<>();
-            players.forEach((id, data) -> section.put(id.toString(), write(data)));
-            YamlStore.save(Map.of("players", section), core.file(FILE), core.platform().logger());
+            if (loadFailed || seq < writtenSnapshotSeq) return;
+            if (YamlStore.save(Map.of("players", section), core.file(FILE), core.platform().logger())) {
+                writtenSnapshotSeq = seq;
+            }
         }
     }
 

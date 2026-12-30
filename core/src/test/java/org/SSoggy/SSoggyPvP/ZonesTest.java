@@ -200,4 +200,30 @@ class ZonesTest {
         server.quit(admin);
         assertNull(server.core.zones().selection(admin.id()));
     }
+
+    @Test
+    void zoneMatchesWorldCaseInsensitively() {
+        server.core.zones().put(PvPZone.between("Arena", Type.PVP, "World", new int[]{0, 0, 0}, new int[]{10, 10, 10}));
+        assertNotNull(server.core.zones().at("world", 5, 5, 5));
+        assertNotNull(server.core.zones().at("WORLD", 5, 5, 5));
+    }
+
+    @Test
+    void handEditedZoneKeyMismatchDoesNotDuplicateOnTypeChange() throws IOException {
+        Files.writeString(file, "zones:\n  alias:\n    name: Arena\n    type: pvp\n    world: world\n"
+                + "    x1: 1\n    y1: 1\n    z1: 1\n    x2: 5\n    y2: 5\n    z2: 5\n");
+        server.core.reload();
+        server.admin(admin, "zone type Arena safe");
+        assertEquals(1, server.core.zones().all().size());
+        assertEquals(Type.SAFE, server.core.zones().get("Arena").type());
+    }
+
+    @Test
+    void failedPreReloadSaveKeepsInMemoryZones() throws IOException {
+        Files.createDirectories(file); // a directory makes writing zones.yml fail cleanly everywhere
+        server.zone("unsaved", Type.PVP);
+        server.core.zones().load();
+        assertNotNull(server.core.zones().get("unsaved"));
+        Files.delete(file);
+    }
 }

@@ -7,6 +7,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -41,6 +42,7 @@ final class PlayerListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        if (!platform.isRealPlayer(event.getPlayer())) return;
         core.onQuit(platform.player(event.getPlayer()));
         platform.remove(event.getPlayer());
     }
@@ -50,7 +52,8 @@ final class PlayerListener implements Listener {
         Player victim = event.getEntity();
         if (!platform.isRealPlayer(victim)) return;
         Player killer = victim.getKiller();
-        core.onDeath(platform.player(victim), killer == null ? null : platform.player(killer));
+        core.onDeath(platform.player(victim),
+                killer == null || !platform.isKnownPlayer(killer) ? null : platform.player(killer));
     }
 
     @EventHandler
@@ -94,6 +97,7 @@ final class PlayerListener implements Listener {
         if (!BukkitPlayer.isMenu(event.getInventory())) return;
         // also blocks shift-clicks and number keys from the player's own inventory
         event.setCancelled(true);
+        if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) return;
         // raw slots below the menu size belong to the menu, higher ones to the player
         if (event.getWhoClicked() instanceof Player player) {
             core.status().click(platform.player(player), event.getRawSlot());

@@ -11,6 +11,7 @@ import org.SSoggy.SSoggyPvP.config.Config;
 import org.SSoggy.SSoggyPvP.model.Menu;
 import org.SSoggy.SSoggyPvP.model.PlayerData;
 import org.SSoggy.SSoggyPvP.model.PvPState;
+import org.SSoggy.SSoggyPvP.model.PvPState.Reason;
 import org.SSoggy.SSoggyPvP.model.PvPZone;
 import org.SSoggy.SSoggyPvP.platform.PvPPlayer;
 import org.SSoggy.SSoggyPvP.util.Text;
@@ -84,7 +85,10 @@ public final class StatusView {
         PlayerData data = core.players().get(player);
         PvPState state = core.rules().stateOf(player);
         PvPZone zone = core.zones().at(player);
-        String hint = state.isForced()
+        boolean blocked = state.isForced()
+                && state.reason() != Reason.PROTECTED
+                && !((state.reason() == Reason.COMBAT || state.reason() == Reason.DEBT) && !data.isPvpEnabled());
+        String hint = blocked
                 ? config.text(state.on() ? "gui.forced-on" : "gui.forced-off", "%reason%", reason(state))
                 : config.text("gui.click-to-toggle");
         String zoneName = zone == null ? "gui.no-zone-name"
@@ -96,7 +100,8 @@ public final class StatusView {
         items.put(SLOT_STATUS, new Menu.Item(Menu.Icon.STATUS, config.text("gui.info-name"), lines(player)));
         items.put(SLOT_ZONE, new Menu.Item(Menu.Icon.ZONE, config.text(zoneName),
                 zone == null ? List.of() : List.of(config.text("gui.in-zone-lore", "%zone%", zone.name()))));
-        items.put(SLOT_STATS, new Menu.Item(Menu.Icon.STATS, config.text("gui.stats-name"), stats(data)));
+        List<String> statsLines = stats(data).stream().filter(line -> !line.isEmpty()).toList();
+        items.put(SLOT_STATS, new Menu.Item(Menu.Icon.STATS, config.text("gui.stats-name"), statsLines));
         if (config.getBoolean("scoreboard.enabled")) {
             items.put(SLOT_SIDEBAR, new Menu.Item(Menu.Icon.SIDEBAR,
                     config.text("gui.sidebar-name", "%state%", onOff(data.isScoreboardEnabled())),
@@ -108,12 +113,22 @@ public final class StatusView {
 
     /** Call when the player clicked a slot of the menu. */
     public void click(PvPPlayer player, int slot) {
+        if (!core.config().getBoolean("gui.enabled")) {
+            core.later(1, () -> {
+                if (player.hasMenuOpen()) player.closeMenu();
+            });
+            core.message(player, "gui-disabled");
+            return;
+        }
         switch (slot) {
             case SLOT_TOGGLE -> {
                 core.sound(player, "gui-click");
                 core.rules().setToggle(player, !core.players().get(player).isPvpEnabled());
             }
-            case SLOT_SIDEBAR -> toggleSidebar(player);
+            case SLOT_SIDEBAR -> {
+                if (!core.config().getBoolean("scoreboard.enabled")) return;
+                toggleSidebar(player);
+            }
             case SLOT_CLOSE -> {
                 core.sound(player, "gui-click");
                 // an inventory must not be closed from inside its own click event
@@ -136,6 +151,7 @@ public final class StatusView {
         }
         PlayerData data = core.players().get(player);
         data.setScoreboardEnabled(!data.isScoreboardEnabled());
+        core.requestSave();
         core.updateSidebar(player);
         core.message(player, data.isScoreboardEnabled() ? "board-on" : "board-off");
         core.sound(player, "gui-click");
