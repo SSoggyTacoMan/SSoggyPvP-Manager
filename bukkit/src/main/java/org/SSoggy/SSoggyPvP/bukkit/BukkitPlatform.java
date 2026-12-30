@@ -109,7 +109,7 @@ final class BukkitPlatform implements Platform {
         if (GET_OFFLINE_IF_CACHED != null) {
             try {
                 Object offline = GET_OFFLINE_IF_CACHED.invoke(null, name);
-                return offline instanceof OfflinePlayer found ? found.getUniqueId() : null;
+                if (offline instanceof OfflinePlayer found) return found.getUniqueId();
             } catch (ReflectiveOperationException ignored) { }
         }
         long now = System.currentTimeMillis();

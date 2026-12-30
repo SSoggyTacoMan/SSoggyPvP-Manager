@@ -174,7 +174,8 @@ public final class PlaytimeManager {
             return;
         }
         data.setCycleProgressSeconds(0);
-        data.setProcessedCycles(data.getProcessedCycles() + 1);
+        int cycles = data.getProcessedCycles();
+        data.setProcessedCycles(cycles == Integer.MAX_VALUE ? cycles : cycles + 1);
         if (data.getTotalPlaytimeSeconds() >= graceSeconds && appliesTo(player)) addCycleDebt(player, data);
     }
 

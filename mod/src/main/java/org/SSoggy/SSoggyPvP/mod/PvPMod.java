@@ -1,6 +1,9 @@
 package org.SSoggy.SSoggyPvP.mod;
 
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -14,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AreaEffectCloud;
@@ -34,7 +38,10 @@ public final class PvPMod {
 
     public static final String ID = "ssoggypvp";
 
+    private record PendingLightning(UUID victimId, ServerPlayer attacker) {}
+
     private static final Logger LOGGER = createLogger();
+    private static final ThreadLocal<Deque<PendingLightning>> PENDING_LIGHTNING = ThreadLocal.withInitial(ArrayDeque::new);
 
     private static Path configFolder;
     private static String version;
@@ -97,6 +104,7 @@ public final class PvPMod {
 
     /** The first tick starts the shared code. In singleplayer this happens again for every world. */
     public static void onTick(MinecraftServer server) {
+        PENDING_LIGHTNING.get().clear();
         guard(() -> {
             if (platform == null || platform.server() != server) {
                 platform = new ModPlatform(server, LOGGER, version, configFolder, permissions);
@@ -111,6 +119,7 @@ public final class PvPMod {
     }
 
     public static void onStop(MinecraftServer server) {
+        PENDING_LIGHTNING.remove();
         if (core == null || platform.server() != server) return;
         platform.flushSaves();
         guard(core::stop);
@@ -159,41 +168,57 @@ public final class PvPMod {
     }
 
     public static void onDamaged(ServerPlayer victim, DamageSource source) {
+        if (core == null || !platform.isRealPlayer(victim)) return;
         ServerPlayer attacker = attackerOf(source);
-        if (core != null && attacker != null && platform.isRealPlayer(victim) && platform.isKnownPlayer(attacker)) {
-            guard(() -> core.combat().onHit(platform.player(attacker), platform.player(victim)));
+        if (attacker == null && source.is(DamageTypes.LIGHTNING_BOLT)) {
+            PendingLightning pending = PENDING_LIGHTNING.get().peek();
+            if (pending != null && pending.victimId().equals(victim.getUUID())) attacker = pending.attacker();
+        }
+        if (attacker != null && platform.isKnownPlayer(attacker)) {
+            ServerPlayer credited = attacker;
+            guard(() -> core.combat().onHit(platform.player(credited), platform.player(victim)));
         }
     }
 
-    /** Returns true when a channeling lightning bolt must not strike or ignite the player. */
-    public static boolean blocksLightning(ServerPlayer victim, LightningBolt bolt) {
-        if (core == null || victim.isDeadOrDying()) return false;
+    /**
+     * Returns true when a channeling lightning bolt must not strike or ignite the player.
+     * When allowed, records the bolt's cause so {@link #onDamaged} only tags if vanilla accepts the hit.
+     */
+    public static boolean blocksLightning(ServerPlayer victim, ServerLevel level, LightningBolt bolt) {
+        if (core == null || victim.isDeadOrDying() || victim.isInvulnerableTo(level, victim.damageSources().lightningBolt())) {
+            return false;
+        }
         ServerPlayer attacker = bolt.getCause();
         if (attacker == null || !platform.isRealPlayer(victim) || !platform.isKnownPlayer(attacker)) return false;
-        return guard(() -> {
-            if (core.combat().blocksAttack(platform.player(attacker), platform.player(victim))) return true;
-            if (!attacker.getUUID().equals(victim.getUUID())) {
-                core.combat().onHit(platform.player(attacker), platform.player(victim));
-            }
-            return false;
-        });
+        if (guard(() -> core.combat().blocksAttack(platform.player(attacker), platform.player(victim)))) return true;
+        if (!attacker.getUUID().equals(victim.getUUID())) {
+            PENDING_LIGHTNING.get().push(new PendingLightning(victim.getUUID(), attacker));
+        }
+        return false;
+    }
+
+    public static void endLightning(ServerPlayer victim) {
+        Deque<PendingLightning> stack = PENDING_LIGHTNING.get();
+        if (!stack.isEmpty() && stack.peek().victimId().equals(victim.getUUID())) stack.pop();
     }
 
     /** Returns true when a potion effect from {@code source} must not reach the player. */
     public static boolean blocksEffect(ServerPlayer victim, MobEffectInstance effect, Entity source) {
         ServerPlayer attacker = playerBehind(source);
-        if (core == null || attacker == null || victim.isDeadOrDying()
-                || effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL
-                || !platform.isRealPlayer(victim) || !platform.isKnownPlayer(attacker)) {
-            return false;
+        return core != null && attacker != null && !victim.isDeadOrDying()
+                && effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL
+                && platform.isRealPlayer(victim) && platform.isKnownPlayer(attacker)
+                && guard(() -> core.combat().blocksAttack(platform.player(attacker), platform.player(victim)));
+    }
+
+    /** Tags both players only after vanilla actually applied the harmful effect. */
+    public static void onEffectApplied(ServerPlayer victim, MobEffectInstance effect, Entity source) {
+        ServerPlayer attacker = playerBehind(source);
+        if (core != null && attacker != null && !attacker.getUUID().equals(victim.getUUID())
+                && effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL
+                && platform.isRealPlayer(victim) && platform.isKnownPlayer(attacker)) {
+            guard(() -> core.combat().onHit(platform.player(attacker), platform.player(victim)));
         }
-        return guard(() -> {
-            if (core.combat().blocksAttack(platform.player(attacker), platform.player(victim))) return true;
-            if (!attacker.getUUID().equals(victim.getUUID())) {
-                core.combat().onHit(platform.player(attacker), platform.player(victim));
-            }
-            return false;
-        });
     }
 
     public static void onDeath(ServerPlayer victim, DamageSource source) {

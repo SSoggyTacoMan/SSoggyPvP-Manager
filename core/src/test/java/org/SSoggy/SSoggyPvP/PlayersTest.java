@@ -418,13 +418,26 @@ class PlayersTest {
                     cycle-progress-seconds: -50
                     processed-cycles: 9000000000
                     kills: 3000000000
-                    streak: 5
+                    deaths: 3000000000
+                    streak: 3000000000
                     best-streak: 3000000000
                 """.formatted(bob.id()));
-        PlayerData loaded = new TestServer(folder).core.players().get(bob.id());
+        TestServer restarted = new TestServer(folder);
+        PlayerData loaded = restarted.core.players().get(bob.id());
         assertEquals(0, loaded.getCycleProgressSeconds());
         assertEquals(Integer.MAX_VALUE, loaded.getProcessedCycles());
         assertEquals(Integer.MAX_VALUE, loaded.getKills());
+        assertEquals(Integer.MAX_VALUE, loaded.getDeaths());
+        assertEquals(Integer.MAX_VALUE, loaded.getStreak());
         assertEquals(Integer.MAX_VALUE, loaded.getBestStreak());
+        // subsequent updates must keep restored counters saturated instead of wrapping to 0
+        FakePlayer attacker = restarted.join("Attacker");
+        FakePlayer victim = restarted.join("Victim");
+        restarted.core.stats().onKill(bob.id(), "Clamped", victim);
+        assertEquals(Integer.MAX_VALUE, loaded.getKills());
+        assertEquals(Integer.MAX_VALUE, loaded.getStreak());
+        assertEquals(Integer.MAX_VALUE, loaded.getBestStreak());
+        restarted.core.stats().onKill(attacker, bob);
+        assertEquals(Integer.MAX_VALUE, loaded.getDeaths());
     }
 }

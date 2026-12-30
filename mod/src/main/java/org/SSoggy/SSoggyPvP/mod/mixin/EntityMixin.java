@@ -17,6 +17,11 @@ abstract class EntityMixin {
 
     @Inject(method = "thunderHit", at = @At("HEAD"), cancellable = true)
     private void ssoggypvp$blockLightning(ServerLevel level, LightningBolt bolt, CallbackInfo info) {
-        if ((Object) this instanceof ServerPlayer player && PvPMod.blocksLightning(player, bolt)) info.cancel();
+        if ((Object) this instanceof ServerPlayer player && PvPMod.blocksLightning(player, level, bolt)) info.cancel();
+    }
+
+    @Inject(method = "thunderHit", at = @At("RETURN"))
+    private void ssoggypvp$afterLightning(ServerLevel level, LightningBolt bolt, CallbackInfo info) {
+        if ((Object) this instanceof ServerPlayer player) PvPMod.endLightning(player);
     }
 }

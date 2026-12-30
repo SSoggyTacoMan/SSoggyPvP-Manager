@@ -36,12 +36,16 @@ public final class StatsManager {
         this.clock = clock;
     }
 
+    private static int satInc(int value) {
+        return value == Integer.MAX_VALUE ? value : value + 1;
+    }
+
     private void count(UUID killerId, String killerName, PvPPlayer victim) {
         PlayerData winner = core.players().get(killerId);
         PlayerData loser = core.players().get(victim);
-        winner.setKills(winner.getKills() + 1);
-        winner.setStreak(winner.getStreak() + 1);
-        loser.setDeaths(loser.getDeaths() + 1);
+        winner.setKills(satInc(winner.getKills()));
+        winner.setStreak(satInc(winner.getStreak()));
+        loser.setDeaths(satInc(loser.getDeaths()));
         loser.setStreak(0);
         if (streakEvery > 0 && winner.getStreak() % streakEvery == 0) {
             core.broadcast("streak", "%player%", killerName, "%streak%", String.valueOf(winner.getStreak()));
