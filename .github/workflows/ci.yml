@@ -36,6 +36,24 @@ jobs:
             25
           cache: gradle
       - run: ./gradlew build
+      - name: Coverage report
+        run: |
+          ./gradlew :core:jacocoTestReport
+          xml=core/build/reports/jacoco/test/jacocoTestReport.xml
+          python3 - "$xml" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          counters = {c.get('type'): c for c in root.findall('counter')}
+          def pct(t):
+              c = counters.get(t)
+              return 100 * int(c.get('covered')) / (int(c.get('covered')) + int(c.get('missed'))) if c is not None else 0
+          print(f"## Core test coverage\n\n- Line: **{pct('LINE'):.1f}%**\n- Branch: **{pct('BRANCH'):.1f}%**\n- Instruction: {pct('INSTRUCTION'):.1f}%\n- Method: {pct('METHOD'):.1f}%")
+          EOF
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: core/build/reports/jacoco/test/html
+          if-no-files-found: ignore
       - name: Test on Java 17 and 21
         run: |
           for java in 17 21; do

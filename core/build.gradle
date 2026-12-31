@@ -1,3 +1,7 @@
+plugins {
+    id 'jacoco'
+}
+
 dependencies {
     implementation 'org.yaml:snakeyaml:2.7'
     implementation 'io.sentry:sentry:8.69.1'
@@ -16,5 +20,14 @@ test {
     // -PtestJava=17 runs the tests on another Java version than the build
     if (project.hasProperty('testJava')) {
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(testJava as int) }
+    }
+    finalizedBy jacocoTestReport
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
     }
 }
