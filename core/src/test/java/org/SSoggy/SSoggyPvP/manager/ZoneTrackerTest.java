@@ -68,6 +68,7 @@ class ZoneTrackerTest {
 
     @Test
     void exitChatIsThrottledButTheActionbarIsNot() {
+        server.set("zone-exit-cooldowns.chat", 3600);
         server.zone("arena", PvPZone.Type.PVP);
         TestServer.enterZone(admin);
         server.ticks(5);
@@ -80,7 +81,7 @@ class ZoneTrackerTest {
         admin.readChat();
         admin.moveTo(0, 64, 0);
         server.ticks(5);
-        // within the 3-second chat cooldown: no second chat message, but the actionbar (cooldown 0) shows
+        // within the one-hour chat cooldown: no second chat message, but the actionbar (cooldown 0) shows
         assertFalse(admin.readChat().contains("You left the PvP zone."));
         assertEquals("You left the PvP zone", admin.actionBar);
 

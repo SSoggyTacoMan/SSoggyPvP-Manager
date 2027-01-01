@@ -138,6 +138,29 @@ class StatusViewTest {
     }
 
     @Test
+    void combatWithTheToggleOffOffersTheToggleHint() {
+        server.core.combat().onHit(server.join("Alice"), bob);
+        assertEquals(List.of("Click to switch"), lore(server.core.status().menu(bob), StatusView.SLOT_TOGGLE));
+    }
+
+    @Test
+    void combatWithTheToggleOnShowsTheForcedHint() {
+        server.data(bob).setPvpEnabled(true);
+        server.core.combat().onHit(server.join("Alice"), bob);
+        assertEquals(List.of("Forced on by combat"), lore(server.core.status().menu(bob), StatusView.SLOT_TOGGLE));
+    }
+
+    @Test
+    void respawnProtectionStillOffersTheToggleHint() {
+        server.set("respawn-protection-seconds", 60);
+        server.data(bob).setPvpEnabled(true);
+        server.core.rules().protectAfterRespawn(bob.id());
+        server.core.rules().onRespawn(bob);
+        assertEquals(PvPState.Reason.PROTECTED, server.core.rules().stateOf(bob).reason());
+        assertEquals(List.of("Click to switch"), lore(server.core.status().menu(bob), StatusView.SLOT_TOGGLE));
+    }
+
+    @Test
     void menuHidesTheSidebarSlotWhenTheScoreboardIsOff() {
         server.set("scoreboard.enabled", false);
         assertFalse(server.core.status().menu(bob).items().containsKey(StatusView.SLOT_SIDEBAR));
@@ -200,10 +223,14 @@ class StatusViewTest {
 
     @Test
     void clicksDoNothingWhenTheGuiIsDisabled() {
+        server.pvp(bob, "menu");
+        assertNotNull(bob.menu);
         server.set("gui.enabled", false);
         server.core.status().click(bob, StatusView.SLOT_TOGGLE);
         assertFalse(server.data(bob).isPvpEnabled());
         assertTrue(bob.readChat().contains("menu is disabled"));
+        server.ticks(1);
+        assertNull(bob.menu);
     }
 
     @Test

@@ -176,6 +176,19 @@ class CombatManagerTest {
     }
 
     @Test
+    void deathWithoutAKillerCreditsOnlyTheLastOpponent() {
+        FakePlayer charlie = server.join("Charlie");
+        server.core.combat().onHit(alice, bob);
+        server.core.combat().onHit(charlie, bob);
+
+        server.core.onDeath(bob, null);
+
+        assertEquals(0, server.data(alice).getKills());
+        assertEquals(1, server.data(charlie).getKills());
+        assertEquals(1, server.data(bob).getDeaths());
+    }
+
+    @Test
     void killOnLogoutKillsTheLeaverAndClearsTheTag() {
         server.set("combat-tag.kill-on-logout", true);
         server.core.combat().onHit(alice, bob);
@@ -212,6 +225,7 @@ class CombatManagerTest {
         bob.permissions.add(PvPCore.ADMIN_PERMISSION);
         assertFalse(server.core.combat().blocksCommand(bob, "/spawn"));
 
+        bob.permissions.remove(PvPCore.ADMIN_PERMISSION);
         server.core.combat().clear(bob.id());
         assertFalse(server.core.combat().blocksCommand(bob, "/spawn")); // no longer in combat
     }
