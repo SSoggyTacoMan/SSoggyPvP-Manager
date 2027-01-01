@@ -99,4 +99,32 @@ class PvPAdminCommandTest {
         assertEquals(List.of(), server.core.adminCommand().complete(admin,
                 new String[]{"event", "pvp", "10m", ""}));
     }
+
+    @Test
+    void invalidPlayerChangesLeaveDataAndLogUntouched() {
+        FakePlayer bob = server.join("Bob");
+        server.data(bob).setPvpEnabled(true);
+        server.data(bob).setPvpDebtSeconds(40);
+
+        server.admin(admin, "player Bob setdebt nope");
+        server.admin(admin, "player Bob setpvp maybe");
+
+        assertTrue(server.data(bob).isPvpEnabled());
+        assertEquals(40, server.data(bob).getPvpDebtSeconds());
+        assertEquals(List.of(), server.core.adminLog().last(10));
+        String chat = admin.readChat();
+        assertTrue(chat.contains("setdebt <duration>"), chat);
+        assertTrue(chat.contains("setpvp <on|off>"), chat);
+    }
+
+    @Test
+    void logDefaultsToTheTenNewestEntries() {
+        for (int i = 0; i < 12; i++) server.core.adminLog().add("Admin", "change" + i);
+
+        server.admin(admin, "log");
+
+        assertEquals(10, admin.chat.size());
+        assertTrue(admin.chat.get(0).contains("Admin: change2"));
+        assertTrue(admin.chat.get(9).contains("Admin: change11"));
+    }
 }
