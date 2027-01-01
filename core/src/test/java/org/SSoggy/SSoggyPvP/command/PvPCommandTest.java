@@ -67,4 +67,40 @@ class PvPCommandTest {
         assertEquals(1, server.consoleOutput.size());
         assertTrue(server.consoleOutput.get(0).contains("3 player(s): Alice, Bob, charlie"));
     }
+
+    @Test
+    void topIsLimitedToTenPlayers() {
+        for (int i = 0; i < 12; i++) {
+            FakePlayer player = server.join("Player" + i);
+            server.data(player).setKills(12 - i);
+        }
+
+        server.core.pvpCommand().run(server.console(), new String[]{"top"});
+
+        assertEquals(11, server.consoleOutput.size()); // one header and ten entries
+        assertTrue(server.consoleOutput.get(1).contains("1. Player0 - 12 kills, 0 deaths"));
+        assertTrue(server.consoleOutput.get(10).contains("10. Player9 - 3 kills, 0 deaths"));
+        assertTrue(server.consoleOutput.stream().noneMatch(line -> line.contains("Player10")));
+    }
+
+    @Test
+    void consoleStatsRequiresANameAndUnknownNamesCreateNoRecord() {
+        int before = server.core.players().all().size();
+
+        server.core.pvpCommand().run(server.console(), new String[]{"stats"});
+        server.core.pvpCommand().run(server.console(), new String[]{"stats", "Ghost"});
+
+        assertEquals(2, server.consoleOutput.size());
+        assertEquals("Usage: /pvp stats <player>", server.consoleOutput.get(0));
+        assertTrue(server.consoleOutput.get(1).contains("'Ghost' has never joined"));
+        assertEquals(before, server.core.players().all().size());
+    }
+
+    @Test
+    void guiIsAnAliasForTheMenuCommand() {
+        server.pvp(alice, "gui");
+
+        assertNotNull(alice.menu);
+        assertEquals(List.of("UI_BUTTON_CLICK"), alice.sounds);
+    }
 }
