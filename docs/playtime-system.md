@@ -4,7 +4,7 @@ title: Playtime debt
 description: How playing adds forced PvP time, and how to tune it
 ---
 
-Playtime debt keeps players from sitting out PvP forever. With the default settings, every 60 minutes played adds 20 minutes during which their PvP stays on. Turn the whole system off with `playtime.enabled: false`.
+With the default settings, every 60 minutes played adds 20 minutes during which their PvP stays on. Turn the whole system off with `playtime.enabled: false`.
 
 ## How it works
 
@@ -44,7 +44,7 @@ Configs from version 2.2 and older use `hours-per-cycle` and `forced-minutes`. T
 
 ## Examples
 
-**One minute of PvP for every ten minutes played, at most half an hour saved up:**
+One minute of PvP for every ten minutes played, at most half an hour saved up:
 
 ```yaml
 playtime:
@@ -52,7 +52,7 @@ playtime:
   max-debt-seconds: 1800
 ```
 
-**Go easy on new players and reward fighting:**
+No debt for the first five hours, and less debt for fighting:
 
 ```yaml
 playtime:
@@ -61,7 +61,7 @@ playtime:
   death-reduces-debt-seconds: 120
 ```
 
-**Only count active play on a busy survival world:**
+Only count playtime with five or more players online, and not for AFK players:
 
 ```yaml
 playtime:

@@ -48,6 +48,8 @@ class AdminLogTest {
 
         assertEquals(List.of("second", "third"), log.last(2));
         assertEquals(List.of("first", "second", "third"), log.last(20));
+        assertEquals(List.of(), log.last(0));
+        assertEquals(List.of(), log.last(-3));
     }
 
     @Test

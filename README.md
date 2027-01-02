@@ -4,15 +4,15 @@
 
 [![CI Tests](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/actions/workflows/ci.yml)
 
-A Minecraft server plugin and mod that lets every player decide whether they take part in PvP, and lets you decide where and when they don't get a choice.
+A Minecraft server plugin and mod that gives every player their own PvP toggle. Admins can set up PvP zones and safe zones, and make players spend some of their playtime with PvP on.
 
-- **PvP toggle.** `/pvp on` and `/pvp off`. A hit only counts when both players have PvP on. That includes arrows, pets, TNT, end crystals, and splash and lingering potions.
-- **PvP zones and safe zones.** Mark two corners with a wand. PvP is always on in one kind and always off in the other. Whole worlds work too.
-- **Playtime debt.** Optional: every hour played (or whatever you set) adds some time during which PvP stays on.
-- **PvP events and truces.** Turn PvP on or off for everyone, for as long as you like.
-- **Fair fights.** A combat tag stops players from switching PvP off, or slipping into a safe zone, in the middle of a fight. You can also block commands and punish logging out. After a respawn, players are protected for a few seconds.
-- **Stats.** Kills, deaths, streaks, a kill feed and `/pvp top`.
-- **In-game status.** A clickable menu, a sidebar, boss bars and titles. Each one can be turned off, and player messages can be edited.
+- `/pvp on` and `/pvp off`. You can only hurt someone if you both have PvP on. Arrows, pets, TNT, end crystals and harmful potions count too.
+- PvP zones and safe zones, marked with a wand. Whole worlds also work.
+- Playtime debt: for every hour played, PvP is forced on for 20 minutes. You can change the numbers or turn it off.
+- Events that turn PvP on for everyone, and truces that turn it off.
+- A combat tag, so nobody can switch PvP off or hide in a safe zone during a fight.
+- Kills, deaths, streaks and a leaderboard.
+- A menu, sidebar, boss bars and titles. You can turn each one off and edit the messages.
 
 [Documentation](https://ssoggytacoman.github.io/SSoggyPvP-Manager/) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/SSoggyTacoMan/SSoggyPvP-Manager/issues)
 
@@ -42,29 +42,9 @@ The mod does the same as the plugin, except for PlaceholderAPI, which only exist
 
 ## Commands
 
-| Command | What it does |
-|---------|--------------|
-| `/pvp on`, `off`, `toggle` | Change your PvP |
-| `/pvp status` | Your PvP, why it is forced, and what is left |
-| `/pvp menu` | Open the menu |
-| `/pvp board` | Show or hide the sidebar |
-| `/pvp stats [player]`, `/pvp top` | Kills, deaths and streaks |
-| `/pvp list` | Who has PvP on right now |
-| `/pvpadmin wand` | Get the zone selection wand |
-| `/pvpadmin zone create <name> [pvp\|safe] [full-height]` | Create a zone |
-| `/pvpadmin zone delete`, `type`, `info`, `list` | Manage zones |
-| `/pvpadmin event <pvp\|truce> [duration]`, `event stop` | PvP on or off for everyone |
-| `/pvpadmin player <name> info`, `reset`, `setdebt`, `setpvp` | Look at or change a player's data |
-| `/pvpadmin log` | The latest changes made by admins |
-| `/pvpadmin reload` | Reload `config.yml` and `zones.yml` |
+Players use `/pvp on`, `/pvp off` and `/pvp status`. Admins make zones with `/pvpadmin wand` and `/pvpadmin zone create <name>`. The rest, and the permissions, are in the [command list](https://ssoggytacoman.github.io/SSoggyPvP-Manager/commands).
 
-| Permission | Default | Allows |
-|------------|---------|--------|
-| `pvptoggle.use` | everyone | `/pvp` |
-| `pvptoggle.admin` | op | `/pvpadmin` and the wand |
-| `pvptoggle.bypass` | op | Never forced by playtime debt. Zones still apply |
-
-Every setting is explained in [config.yml](core/src/main/resources/ssoggypvp/config.yml) and in the [configuration docs](https://ssoggytacoman.github.io/SSoggyPvP-Manager/configuration).
+Every setting is explained in [config.yml](core/src/main/resources/ssoggypvp/config.yml).
 
 ## Network use
 

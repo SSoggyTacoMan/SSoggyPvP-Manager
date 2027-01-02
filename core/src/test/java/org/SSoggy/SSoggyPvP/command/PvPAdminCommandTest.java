@@ -84,7 +84,7 @@ class PvPAdminCommandTest {
     }
 
     @Test
-    void completionCoversRemainingBranches() {
+    void completionStopsAfterTheLastArgument() {
         server.join("Bob");
         assertEquals(List.of("create", "delete", "type", "list", "info"),
                 server.core.adminCommand().complete(admin, new String[]{"zone", ""}));

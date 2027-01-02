@@ -210,8 +210,8 @@ sounds:
 
 messages:
   # /pvp
-  pvp-enabled: "&a&l⚔ PvP enabled. &7You can now fight other players."
-  pvp-disabled: "&c&l⚔ PvP disabled. &7Other players can't hurt you."
+  pvp-enabled: "&aPvP is on. &7You can fight other players."
+  pvp-disabled: "&cPvP is off. &7Other players can't hurt you."
   pvp-already-on: "&7Your PvP is already &aon&7."
   pvp-already-off: "&7Your PvP is already &coff&7."
   pvp-forced-on: "&cYour PvP is forced on by %reason%."
@@ -239,12 +239,12 @@ messages:
   combat-start: "&cYou are in combat. Your PvP stays on until it is over."
   combat-end: "&aYou are no longer in combat."
   combat-command: "&cYou can't use that command for another &f%time%&c, you are in combat."
-  combat-logout: "&c⚔ &f%player% &7left during combat and died."
+  combat-logout: "&f%player% &7left during combat and died."
   # Zones: %x% %y% %z%
   wand-received: "&eLeft click one corner, right click the opposite one, then use &f/pvpadmin zone create <name>&e."
   wand-pos1: "&ePosition 1 &7set to &f%x%, %y%, %z%"
   wand-pos2: "&ePosition 2 &7set to &f%x%, %y%, %z%"
-  zone-enter: "&c&l⚔ You entered a PvP zone."
+  zone-enter: "&cYou entered a PvP zone."
   zone-enter-actionbar: "&c&lPvP zone"
   zone-exit: "&7You left the PvP zone."
   zone-exit-actionbar: "&7You left the PvP zone"
@@ -254,8 +254,8 @@ messages:
   safe-zone-exit-actionbar: "&7You left the safe zone"
   # Playtime debt: %time%
   debt-join-reminder: "&cYou still have &f%time% &cof forced PvP."
-  debt-started: "&c&l⚔ PvP is forced on for &f%time%&c."
-  debt-extended: "&c&l⚔ Forced PvP was extended to &f%time%&c."
+  debt-started: "&cPvP is forced on for &f%time%&c."
+  debt-extended: "&cForced PvP was extended to &f%time%&c."
   debt-reminder: "&cForced PvP: &f%time% &cremaining."
   debt-reduced: "&aFighting reduced your forced PvP to &f%time%&a."
   debt-ended: "&aYour forced PvP is over."
@@ -264,11 +264,11 @@ messages:
   debt-actionbar-paused: "&eForced PvP paused &7| &f%time%"
   # Announcements: %killer% %victim% %world% %x% %y% %z%, and %victim% %reason%
   kill-feed: "&c⚔ &f%killer% &7killed &f%victim% &7at &f%x%, %y%, %z% &7in &f%world%"
-  forced-death: "&4☠ &f%victim% &7died while PvP was forced on by %reason%"
-  streak: "&6⚔ &f%player% &7is on a streak of &6%streak% &7kills!"
-  event-start: "&d⚔ PvP event! &7Everyone can be attacked &f%time%&7."
+  forced-death: "&f%victim% &7died while PvP was forced on by %reason%"
+  streak: "&f%player% &7is on a streak of &6%streak% &7kills"
+  event-start: "&dPvP event started. &7Everyone can be attacked &f%time%&7."
   event-end: "&dThe PvP event is over."
-  truce-start: "&aTruce! &7PvP is off for everyone &f%time%&7."
+  truce-start: "&aTruce started. &7PvP is off for everyone &f%time%&7."
   truce-end: "&aThe truce is over."
   # Admins only: %latest% %current%
   update-available: "&eSSoggyPvP-Manager &a%latest% &eis available. &7You are on %current%."

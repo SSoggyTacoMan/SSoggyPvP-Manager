@@ -1,20 +1,28 @@
 ![SSoggyPvP](https://raw.githubusercontent.com/SSoggyTacoMan/SSoggyPvP-Manager/main/assets/banner.png)
 
-Players choose whether they take part in PvP. You choose where and when they don't get a choice.
+Gives every player their own PvP toggle. You can also set up PvP zones and safe zones, and make players spend some of their playtime with PvP on.
 
-## What it does
+## PvP toggle
 
-**PvP toggle.** `/pvp on` and `/pvp off`. A hit only counts when both players have PvP on, and that includes arrows, pets, TNT, end crystals, and splash and lingering potions.
+`/pvp on` and `/pvp off`. You can only hurt someone if you both have PvP on. Arrows, pets, TNT, end crystals, and harmful splash and lingering potions count too.
 
-**PvP zones and safe zones.** Click two corners with a wand, name the zone, done. PvP is always on in a PvP zone and always off in a safe zone. You can also set whole worlds, such as the End.
+## Zones
 
-**Playtime debt.** Every hour played adds 20 minutes during which PvP stays on, so nobody can sit out forever. You can change the numbers, cap the debt, protect new players, skip worlds, pause it for AFK players, or let players work it off by fighting. Don't want it? Set `playtime.enabled: false`.
+Click two corners with a wand and give the zone a name. PvP is always on in a PvP zone and always off in a safe zone. You can also do this for whole worlds, such as the End.
 
-**PvP events and truces.** `/pvpadmin event pvp 30m` turns PvP on for everyone, `/pvpadmin event truce` turns it off.
+## Playtime debt
 
-**Fair fights.** After a hit, PvP stays on for both players for 10 seconds, even in a safe zone. If you want, commands like `/spawn` are blocked in combat and players who log out die. After being killed by a player, you are protected for a few seconds.
+Every hour played adds 20 minutes during which PvP stays on. You can change the numbers, set a maximum, skip new players or some worlds, pause it for AFK players, or let players work it off by fighting. To turn it off, set `playtime.enabled: false`.
 
-**Stats and status.** Kills, deaths and streaks with `/pvp stats` and `/pvp top`, a clickable menu, a sidebar, boss bars, titles, sounds and a kill feed. You can turn each display off and edit the player messages.
+## Combat
+
+After a hit, PvP stays on for both players for 10 seconds, even in a safe zone. You can block commands like `/spawn` during combat and kill players who log out. Respawn protection lasts up to 5 seconds by default after a player kill, and attacking someone ends it early.
+
+## Everything else
+
+- `/pvpadmin event pvp 30m` turns PvP on for everyone, `/pvpadmin event truce` turns it off
+- `/pvp stats` and `/pvp top` for kills, deaths and streaks
+- A menu, sidebar, boss bars, titles, sounds and kill messages. You can turn each one off and edit the messages
 
 ## Getting started
 
