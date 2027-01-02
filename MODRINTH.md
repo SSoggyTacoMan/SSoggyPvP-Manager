@@ -16,7 +16,7 @@ Every hour played adds 20 minutes during which PvP stays on. You can change the 
 
 ## Combat
 
-After a hit, PvP stays on for both players for 10 seconds, even in a safe zone. You can block commands like `/spawn` during combat and kill players who log out. Players are protected for 5 seconds when they respawn after being killed by a player.
+After a hit, PvP stays on for both players for 10 seconds, even in a safe zone. You can block commands like `/spawn` during combat and kill players who log out. Respawn protection lasts up to 5 seconds by default after a player kill, and attacking someone ends it early.
 
 ## Everything else
 
