@@ -3,6 +3,11 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Default chat messages are shorter and mostly without symbols. Messages already in your `config.yml` stay the same
+
 ## [2.3.0] - 2026-12-27
 
 The plugin is now called SSoggyPvP-Manager (it was PolarPvP-Manager). Delete the old jar when you

@@ -3,12 +3,11 @@
   --lake: #005da8;
   --sky: #e0f4ff;
   --gold: #ffda39;
-  --grass: #216529;
-  --line: #c9e0ef;
+  --line: #d5dfe6;
 }
 
 body {
-  background: #f0f9ff;
+  background: white;
   color: #233d56;
 }
 
@@ -31,8 +30,7 @@ a:focus-visible {
   padding: 0;
   color: var(--ink);
   text-align: left;
-  background: linear-gradient(#77ceff, #d6f4ff);
-  border-bottom: 4px solid #589831;
+  background: #a9e0ff;
 }
 
 /* Two rows of grass pixels along the skyline. */
@@ -63,15 +61,11 @@ a:focus-visible {
 
 .project-home img {
   display: block;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 3px var(--ink);
 }
 
 .project-name {
   font-size: clamp(1.5rem, 3vw, 2.25rem);
   line-height: 1.2;
-  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
@@ -94,8 +88,8 @@ a:focus-visible {
   font-weight: 700;
   color: var(--ink);
   background: white;
-  border: 2px solid var(--ink);
-  box-shadow: 0 3px var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
   white-space: nowrap;
 }
 
@@ -111,21 +105,8 @@ a:focus-visible {
   background: #ffec89;
 }
 
-.project-links .btn:active {
-  transform: translateY(3px);
-  box-shadow: none;
-}
-
 .docs-layout {
   grid-template-columns: 15rem minmax(0, 1fr);
-}
-
-.docs-sidebar,
-.docs-layout .main-content {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: white;
-  box-shadow: 0 3px #dceef8;
 }
 
 .docs-sidebar {
@@ -134,16 +115,12 @@ a:focus-visible {
   align-self: start;
   max-height: calc(100vh - 2rem);
   overflow: auto;
-  padding: 0.75rem;
 }
 
 .docs-sidebar-title {
-  margin: 0.5rem 0.75rem 0.75rem;
-  color: var(--grass);
-  font-size: 0.875rem;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.055em;
 }
 
 .docs-sidebar-list {
@@ -154,20 +131,17 @@ a:focus-visible {
 
 .docs-sidebar a {
   display: block;
-  padding: 0.625rem 0.75rem;
-  border-radius: 4px;
-  color: var(--ink);
+  padding: 0.3rem 0;
+  color: var(--lake);
   text-decoration: none;
 }
 
 .docs-sidebar a:hover {
-  background: #f0f9ff;
+  text-decoration: underline;
 }
 
 .docs-sidebar a.is-active {
-  background: var(--sky);
-  box-shadow: inset 4px 0 #0876cc;
-  color: #064979;
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -175,14 +149,13 @@ a:focus-visible {
   min-width: 0;
   max-width: none;
   margin: 0;
-  padding: clamp(1rem, 2.5vw, 2rem);
+  padding: 0;
   font-size: 1.0625rem;
   line-height: 1.65;
 }
 
 .main-content img {
   display: block;
-  border-radius: 4px;
 }
 
 .main-content :is(h1, h2, h3, h4, h5, h6) {
@@ -192,10 +165,6 @@ a:focus-visible {
   scroll-margin-top: 1rem;
 }
 
-.main-content h2 {
-  color: var(--grass);
-}
-
 .main-content a {
   text-decoration: underline;
   text-underline-offset: 0.16em;
@@ -203,13 +172,6 @@ a:focus-visible {
 
 .main-content a:hover {
   color: var(--ink);
-  text-decoration-color: #db9300;
-  text-decoration-thickness: 2px;
-}
-
-.main-content li::marker {
-  color: var(--lake);
-  font-weight: 700;
 }
 
 .main-content :is(ul, ol) {
@@ -284,6 +246,7 @@ a:focus-visible {
   .docs-sidebar-list {
     display: flex;
     flex-wrap: wrap;
+    column-gap: 1rem;
   }
 }
 
@@ -308,15 +271,6 @@ a:focus-visible {
     flex: 1;
     text-align: center;
     padding-inline: 0.5rem;
-  }
-
-  .docs-sidebar {
-    padding: 0.5rem;
-    font-size: 0.875rem;
-  }
-
-  .docs-sidebar a {
-    padding: 0.55rem;
   }
 
   .docs-layout .main-content {

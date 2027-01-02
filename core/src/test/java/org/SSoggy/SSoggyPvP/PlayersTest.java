@@ -158,7 +158,7 @@ class PlayersTest {
         server.broadcasts.clear();
         server.data(bob).setPvpDebtSeconds(30);
         server.core.onDeath(bob, null);
-        assertEquals(List.of("☠ Bob died while PvP was forced on by playtime debt"), server.broadcasts);
+        assertEquals(List.of("Bob died while PvP was forced on by playtime debt"), server.broadcasts);
         server.set("kill-feed.enabled", false, "kill-feed.forced-deaths", false);
         server.core.onDeath(bob, alice);
         assertEquals(1, server.broadcasts.size());

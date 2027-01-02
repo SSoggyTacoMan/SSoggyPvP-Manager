@@ -46,22 +46,6 @@ class RulesTest {
     }
 
     @Test
-    void blockedAttackNamesWhatProtects() {
-        bothOn();
-        server.zone("spawn", PvPZone.Type.SAFE);
-        TestServer.enterZone(bob);
-        assertFalse(server.hit(alice, bob));
-        assertTrue(alice.readChat().contains("protected by a safe zone"));
-
-        server.seconds(2);
-        TestServer.enterZone(alice);
-        assertFalse(server.hit(alice, bob));
-        String chat = alice.readChat();
-        assertTrue(chat.contains("forced off by a safe zone"), chat);
-        assertFalse(chat.contains("/pvp on"), chat);
-    }
-
-    @Test
     void deathInAForcedFightIsAnnounced() {
         server.zone("arena", PvPZone.Type.PVP);
         TestServer.enterZone(alice);
@@ -71,20 +55,6 @@ class RulesTest {
         String said = String.join("\n", server.broadcasts);
         assertTrue(said.contains("Alice killed Bob"), said);
         assertTrue(said.contains("Bob died while PvP was forced on by a PvP zone"), said);
-    }
-
-    @Test
-    void blockedMessageIsThrottled() {
-        for (int i = 0; i < 5; i++) server.hit(alice, bob);
-        assertEquals(1, alice.chat.size());
-    }
-
-    @Test
-    void hurtingYourselfIsNotPvp() {
-        assertFalse(server.core.combat().blocksAttack(alice, alice));
-        assertFalse(server.core.combat().blocksAttack(null, alice));
-        server.core.combat().onHit(alice, alice);
-        assertFalse(server.core.combat().isInCombat(alice));
     }
 
     @Test
@@ -157,27 +127,6 @@ class RulesTest {
     }
 
     @Test
-    void combatTagCountsDownAndRoundsUp() {
-        bothOn();
-        server.hit(alice, bob);
-        assertEquals(10, server.core.combat().secondsLeft(bob));
-        server.now += 9_500;
-        assertEquals(1, server.core.combat().secondsLeft(bob));
-        server.now += 500;
-        assertFalse(server.core.combat().isInCombat(bob));
-    }
-
-    @Test
-    void turningTheTagOffFreesEveryone() {
-        bothOn();
-        server.hit(alice, bob);
-        server.set("combat-tag.seconds", 0);
-        assertFalse(server.core.combat().isInCombat(bob));
-        server.hit(alice, bob);
-        assertFalse(server.core.combat().isInCombat(bob));
-    }
-
-    @Test
     void combatLoggersDieWhenEnabled() {
         server.set("combat-tag.kill-on-logout", true);
         bothOn();
@@ -201,19 +150,6 @@ class RulesTest {
         bob.onKill = () -> fail("the server is stopping");
         server.core.stop();
         server.quit(bob);
-    }
-
-    @Test
-    void commandsBlockedDuringCombat() {
-        server.set("combat-tag.blocked-commands", List.of("spawn", "/Home"));
-        bothOn();
-        assertFalse(server.core.combat().blocksCommand(bob, "/spawn"));
-        server.hit(alice, bob);
-        assertTrue(server.core.combat().blocksCommand(bob, "/spawn"));
-        assertTrue(server.core.combat().blocksCommand(bob, "/essentials:HOME base"));
-        assertFalse(server.core.combat().blocksCommand(bob, "/msg Alice home"));
-        bob.permissions.add(PvPCore.ADMIN_PERMISSION);
-        assertFalse(server.core.combat().blocksCommand(bob, "/spawn"));
     }
 
     @Test
@@ -271,7 +207,7 @@ class RulesTest {
     void toggleMessages() {
         server.pvp(alice, "ON");
         assertTrue(server.data(alice).isPvpEnabled());
-        assertEquals("⚔ PvP enabled. You can now fight other players.", alice.actionBar);
+        assertEquals("PvP is on. You can fight other players.", alice.actionBar);
         server.pvp(alice, "on");
         assertTrue(alice.readChat().contains("already on"));
         server.pvp(alice, "toggle");

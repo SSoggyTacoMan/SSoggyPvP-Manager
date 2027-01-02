@@ -1,32 +1,19 @@
 ---
-name: Bug Report
-about: Report something that is not working as expected
+name: Bug report
+about: Something does not work
 title: ''
 labels: bug
 ---
 
-**Describe the bug**
-A clear description of what is wrong.
+**What happens, and what should happen instead?**
 
-**To reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Run '...'
-3. See error
+**How do you make it happen?**
 
-**Expected behavior**
-What you expected to happen.
+**Versions**
+- Minecraft:
+- Server software (Paper, Fabric, ...) and version:
+- SSoggyPvP-Manager:
+- Java:
 
-**Environment**
-- Minecraft version:
-- Server software (Spigot/Paper/Purpur) and version:
-- SSoggyPvP-Manager version:
-- Java version:
-
-**Config (relevant parts)**
-```yaml
-# paste relevant config.yml sections
-```
-
-**Logs**
-Please paste relevant console output (with `debug: true` enabled if possible).
+**Log and config**
+Set `debug: true`, run `/pvpadmin reload`, make it happen again and paste the log here. Add the parts of `config.yml` you changed.

@@ -6,9 +6,7 @@ description: Per-player PvP toggle, PvP and safe zones, and playtime debt for Pa
 
 ![SSoggyPvP](assets/img/banner.png)
 
-Players choose whether they take part in PvP. You choose where and when they don't get a choice.
-
-A player can be hurt by another player only when PvP is on for **both** of them. The first of these that applies decides:
+Every player has their own PvP toggle, and can only be hurt by another player when PvP is on for both of them. Zones, events and playtime debt can override the toggle. The first of these that applies decides:
 
 1. They just respawned after being killed by a player: **off** for a few seconds, or until they attack someone.
 2. They are in combat: **on**, wherever they go.
@@ -22,7 +20,7 @@ A player can be hurt by another player only when PvP is on for **both** of them.
 
 `/pvp status` tells a player which one it is.
 
-## Start here
+## Pages
 
 - [Installation](installation), including upgrading from PolarPvP-Manager
 - [Commands and permissions](commands)

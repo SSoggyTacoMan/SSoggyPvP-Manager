@@ -36,7 +36,7 @@ class EventManagerTest {
         server.core.event().start(EventManager.Mode.PVP, 30);
         assertEquals(EventManager.Mode.PVP, server.core.event().mode());
         assertEquals(1, server.broadcasts.size());
-        assertTrue(server.broadcasts.get(0).contains("PvP event!"));
+        assertTrue(server.broadcasts.get(0).contains("PvP event started."));
         assertTrue(server.broadcasts.get(0).contains("for 30s"));
         assertEquals("PvP event|Everyone can be attacked", alice.titles.get(0));
         assertTrue(alice.sounds.contains("ENTITY_WITHER_SPAWN"));
@@ -85,7 +85,7 @@ class EventManagerTest {
     void aTruceProtectsEveryoneAndHasItsOwnLook() {
         server.core.event().start(EventManager.Mode.TRUCE, 0);
         assertEquals(EventManager.Mode.TRUCE, server.core.event().mode());
-        assertTrue(server.broadcasts.get(0).contains("Truce!"));
+        assertTrue(server.broadcasts.get(0).contains("Truce started."));
         assertEquals("Truce", alice.bars.get(Bar.EVENT).title());
         assertEquals(BarColor.GREEN, alice.bars.get(Bar.EVENT).color());
         assertEquals(PvPState.Reason.TRUCE, server.state(alice).reason());
@@ -110,7 +110,7 @@ class EventManagerTest {
         server.set("event-bossbar.enabled", false);
         server.core.event().start(EventManager.Mode.PVP, 30);
         assertFalse(alice.bars.containsKey(Bar.EVENT));
-        assertTrue(server.broadcasts.stream().anyMatch(line -> line.contains("PvP event!")));
+        assertTrue(server.broadcasts.stream().anyMatch(line -> line.contains("PvP event started.")));
         server.seconds(2);
         assertFalse(alice.bars.containsKey(Bar.EVENT));
     }
@@ -120,7 +120,7 @@ class EventManagerTest {
         server.core.event().start(EventManager.Mode.PVP, 30);
         server.core.event().start(EventManager.Mode.TRUCE, 0);
         assertEquals(EventManager.Mode.TRUCE, server.core.event().mode());
-        assertTrue(server.broadcasts.stream().anyMatch(line -> line.contains("Truce!")));
+        assertTrue(server.broadcasts.stream().anyMatch(line -> line.contains("Truce started.")));
         assertTrue(server.core.event().stop());
         assertTrue(server.broadcasts.stream().anyMatch(line -> line.contains("truce is over")));
         assertEquals(EventManager.Mode.NONE, server.core.event().mode());

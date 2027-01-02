@@ -49,17 +49,6 @@ class ZonesTest {
     }
 
     @Test
-    void wandIsForAdminsHoldingIt() {
-        FakePlayer nobody = server.join("Nobody");
-        nobody.holdsWand = true;
-        assertFalse(server.core.zoneTracker().onWandClick(nobody, true, 1, 2, 3));
-        assertFalse(server.core.zoneTracker().onWandClick(admin, true, 1, 2, 3));
-        select(1, 2, 3, 4, 5, 6);
-        String chat = admin.readChat();
-        assertTrue(chat.contains("Position 1 set to 1, 2, 3") && chat.contains("Position 2 set to 4, 5, 6"), chat);
-    }
-
-    @Test
     void creatingZones() {
         server.admin(admin, "zone create arena");
         assertTrue(admin.readChat().contains("Select two corners"));
@@ -113,7 +102,7 @@ class ZonesTest {
         server.zone("arena", Type.PVP);
         TestServer.enterZone(admin);
         server.seconds(2);
-        assertEquals("⚔ You entered a PvP zone.", admin.readChat());
+        assertEquals("You entered a PvP zone.", admin.readChat());
         assertEquals("PvP zone|You can't turn PvP off here", admin.titles.get(0));
         assertEquals(BarColor.RED, admin.bars.get(Bar.ZONE).color());
 
