@@ -109,7 +109,9 @@ class CombatManagerTest {
         TestServer.enterZone(alice);
         server.now += 1_000;
         assertTrue(server.core.combat().blocksAttack(alice, bob));
-        assertTrue(alice.readChat().contains("forced off by a safe zone"));
+        String chat = alice.readChat();
+        assertTrue(chat.contains("forced off by a safe zone"), chat);
+        assertFalse(chat.contains("/pvp on"), chat); // would not help here
 
         // victim's own PvP is off
         alice.moveTo(0, 64, 0);

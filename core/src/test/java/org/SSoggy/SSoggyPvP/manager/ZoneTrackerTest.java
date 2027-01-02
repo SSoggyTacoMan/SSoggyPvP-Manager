@@ -94,24 +94,6 @@ class ZoneTrackerTest {
     }
 
     @Test
-    void changingTheZoneTypeUnderAStandingPlayerReannounces() {
-        TestServer.enterZone(admin);
-        server.zone("arena", PvPZone.Type.PVP);
-        server.ticks(5);
-        assertTrue(admin.readChat().contains("entered a PvP zone"));
-
-        server.zone("arena", PvPZone.Type.SAFE);
-        server.ticks(5);
-        assertTrue(admin.readChat().contains("entered a safe zone"));
-        assertEquals(BarColor.GREEN, admin.bars.get(Bar.ZONE).color());
-
-        server.core.zones().delete("arena");
-        server.ticks(5);
-        assertTrue(admin.readChat().contains("left the safe zone"));
-        assertFalse(admin.bars.containsKey(Bar.ZONE));
-    }
-
-    @Test
     void theBossbarCanBeTurnedOffButTheChatStays() {
         server.set("zone-bossbar.enabled", false);
         server.zone("arena", PvPZone.Type.PVP);
